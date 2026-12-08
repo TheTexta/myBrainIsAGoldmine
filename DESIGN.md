@@ -128,8 +128,9 @@ to 15px at 480px and below. Intentional paragraph/break spacing is doubled;
 automatic line wrapping keeps its normal leading. The shared site heading is
 one unbroken line using the owner's `text-3xl sm:text-6xl lg:text-7xl xl:text-8xl`
 scale. Post `h1` elements use the local `text-4xl` edit. The owner explicitly chose to push the local removal
-of automatic title fitting as-is; narrow/real-font overflow and the now-mismatched
-fit regression test remain known issues. Its face is now self-hosted TDAText regular,
+of automatic title fitting as-is; narrow/real-font overflow remains an accepted
+release exception. Regression tests preserve the chosen responsive scale rather
+than asserting automatic fitting. Its face is now self-hosted TDAText regular,
 also used by the gallery's Back to posts button at 20px. The unmodified font and
 OFL license live under `public/fonts/tdatext/`; no runtime GitHub font fetch is used.
 The footer, writing, artwork lettering, and admin typography are unchanged.

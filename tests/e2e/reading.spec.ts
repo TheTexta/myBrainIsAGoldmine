@@ -7,14 +7,18 @@ test.beforeEach(async ({ page, request }) => {
     await page.route('**/*', localRequestsOnly);
 });
 
-test('fits the main title on one line at every tested viewport', async ({ page }) => {
+test('keeps the owner-selected responsive title scale without automatic fitting', async ({ page }) => {
     await page.goto('/');
-    for (const width of [320, 390, 660, 1024, 1440, 1920]) {
+    const title = page.locator('.site-header .header-title');
+    await expect(page.locator('[data-fit-title]')).toHaveCount(0);
+    for (const [width, fontSize] of [[320, 30], [390, 30], [660, 60], [1024, 72], [1440, 96], [1920, 96]] as const) {
         await page.setViewportSize({ width, height: 900 });
-        await expect.poll(() => page.locator('[data-fit-title]').evaluate((title) => Math.abs(title.getBoundingClientRect().width - title.closest('header')!.clientWidth))).toBeLessThan(2);
-        await expect(page.locator('[data-fit-title]')).toHaveCSS('white-space', 'nowrap');
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect(title).toHaveCSS('font-size', `${fontSize}px`);
+        await expect(title).toHaveCSS('font-family', /TDAText/);
+        await expect(title).toHaveCSS('white-space', 'nowrap');
+        expect(await title.evaluate((element: HTMLElement) => element.style.fontSize)).toBe('');
     }
+    // Narrow real-font overflow is an explicit design exception, not a fit guarantee.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'U WANNA STEAL MY SWAG', exact: true })).toBeFocused();
     await expect(page.getByRole('button', { name: 'U WANNA STEAL MY SWAG', exact: true })).toHaveCSS('color', 'rgb(0, 0, 0)');
@@ -56,8 +60,8 @@ test('separates every entry with a real sparkle-filled gap and scopes paper to p
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
     const posts = page.locator('.feed-container > .content[data-post-id]');
     await expect(posts).toHaveCount(11);
-    await expect(page.locator('.feed-container')).toHaveCSS('row-gap', '32px');
-    await expect(page.locator('.feed-container')).toHaveCSS('padding-top', '32px');
+    await expect(page.locator('.feed-container')).toHaveCSS('row-gap', '128px');
+    await expect(page.locator('.feed-container')).toHaveCSS('padding-top', '64px');
     await expect(page.locator('.feed-container')).toHaveCSS('background-image', 'none');
     await expect(page.locator('body')).toHaveCSS('background-image', /glitter-still\.png/);
     expect(await page.locator('body').evaluate((element) => element.style.getPropertyValue('--post-paper'))).toBe('');
@@ -66,13 +70,13 @@ test('separates every entry with a real sparkle-filled gap and scopes paper to p
         return { top: rect.top + scrollY, bottom: rect.bottom + scrollY };
     }));
     const headerBottom = await page.locator('header').evaluate((element) => element.getBoundingClientRect().bottom + scrollY);
-    expect(bounds[0].top - headerBottom).toBeCloseTo(32, 0);
-    for (let index = 1; index < bounds.length; index++) expect(bounds[index].top - bounds[index - 1].bottom).toBeCloseTo(32, 0);
+    expect(bounds[0].top - headerBottom).toBeCloseTo(64, 0);
+    for (let index = 1; index < bounds.length; index++) expect(bounds[index].top - bounds[index - 1].bottom).toBeCloseTo(128, 0);
     for (const post of await posts.all()) {
         await expect(post.locator('h1')).toHaveCount(1);
         expect(await post.evaluate((element) => element.style.getPropertyValue('--post-paper'))).toContain('white-recycle-paper-texture');
     }
-    const center = bounds[0].bottom + 16;
+    const center = bounds[0].bottom + 64;
     await page.evaluate((top) => window.scrollTo(0, top - innerHeight / 2), center);
     expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.content') === null)).toBe(true);
     const screenshot = await page.screenshot();

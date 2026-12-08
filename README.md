@@ -53,6 +53,16 @@ original revision and checksums are not regenerated to accept styling changes.
 run the database suite separately. After browser tests, run `npm run build` again
 before using the build for anything else: test builds contain fake public config.
 
+`.github/workflows/checks.yml` runs diagnostics/unit tests, desktop/mobile
+loopback-fixture acceptance, disposable network-disabled PostgreSQL tests, and
+Vercel-output validation on pull requests and `main` pushes. The browser checkout
+includes the history needed by the frozen archival reference. These jobs receive
+no production credentials and never deploy; the aggregate `check` job requires
+all four to pass. Only fixture browser failure results are retained for seven
+days. GPU-specific, WebKit legacy-import and external-image visual acceptance
+remain separate checks, not implied by Chromium CI. Requiring the check in a
+repository ruleset needs separate approval.
+
 The offline legacy-import differential runs with
 `npx playwright test --config=playwright.legacy-import.config.ts` (Chromium and WebKit).
 Its isolated test-only Vite fixture uses port 4323, no app build or service doubles,

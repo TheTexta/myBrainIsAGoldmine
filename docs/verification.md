@@ -1,5 +1,49 @@
 # Local verification — 2026-10-30
 
+## Laptop follow-up — 2026-11-23
+
+With explicit local-Docker/testing approval, the database suite passed against
+disposable, network-disabled PostgreSQL **17.12** in a fresh `opencode-tests`
+Colima profile. No production database, old profile or retained data was used.
+This is not production PostgreSQL-version acceptance.
+
+The isolated current-source copy also passed:
+
+- Both Chromium/WebKit legacy-import tests, each comparing all 17 fixtures.
+- All **104** Chromium/WebKit desktop/mobile graphics cases, with zero skips,
+  failures, flaky results or retries.
+
+All 100 compared application/test/configuration fixture files matched the owning
+checkout. The separate public-asset archival visual command **failed**:
+four of eight captures matched exactly, while homepage and `/1.html` snapshots
+had different dimensions in both viewports. There were **zero remote failures**.
+The stored references predate the documented later typography/spacing choices;
+their eight hashes remained unchanged during that diagnostic run.
+
+The owner then explicitly selected preserving the approved design and refreshing
+the stale references after visual review. All eight before/after captures were
+reviewed, including homepage below-fold content, original media and footer.
+Only `index-desktop.png`, `index-mobile.png`, `1-desktop.png` and `1-mobile.png`
+were refreshed. Newly generated captures matched the reviewed current captures
+byte-for-byte; the other four references and immutable `legacy.json` stayed
+unchanged. Two separate **non-update** visual comparisons each passed **8/8**
+with zero remote asset failures. Dimension/pixel assertions were not weakened,
+and no application CSS, content, original assets or header fitting was changed.
+This fixes stale reference coverage, not the accepted narrow-layout overflow or
+production acceptance. Earlier visual checkpoints remain historical evidence.
+
+After refreshing references, the independent reading/original-content browser
+checks passed **28/28**, and the Chromium/WebKit graphics suite passed **104/104**,
+with zero skips, retries, failures or flaky results. Independent reference review
+confirmed the four-file scope, unchanged archival fixture/original media and
+intact dimension/pixel/layout assertions.
+
+The tests used a clean environment and temporary source/build/browser contexts.
+Hosted CI, installed-Safari/physical-device behavior and VoiceOver remain separate
+acceptance gates. No commit, push or deployment occurred.
+
+## Original conversion checkpoint — 2026-10-30
+
 This records the local implementation checks before production activation.
 For the subsequent approved activation's current state, see `publishing.md`.
 
