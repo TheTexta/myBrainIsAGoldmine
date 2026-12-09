@@ -7,9 +7,9 @@ For responsive stills and publication/cache boundaries, see [image delivery](ima
 ## Gallery behavior
 
 Homepage glitter/side backgrounds and floating media navigate to `/gallery`.
-The footer's Gallery link supplies keyboard navigation without changing post or
-existing control behavior. The gallery fills the viewport without scrolling and
-uses native-optimized `public/3.png` as its cover background.
+The tab stop after the homepage heading reveals a Gallery link so keyboard users
+can open it without traversing the posts. The gallery fills the viewport without scrolling
+and uses native-optimized `public/3.png` as its cover background.
 
 All sixteen supplied items spawn centrally, larger than on the homepage. They
 bounce off viewport edges, not one another. Click or keyboard activation expands

@@ -84,6 +84,8 @@ non-local browser requests.
 Snapshot-update instructions live in [styling implementation](../DESIGN.md#styling-implementation).
 Inspect all captures before accepting intentional visual changes. Never regenerate
 the original revision or `tests/fixtures/legacy.json` to make a fidelity failure pass.
+The browser comparison verifies the original hashes, then accounts for the updated
+credit URL and `/1.html` greeting when checking the live page's text and links.
 
 The [verification record](verification.md) documents owner-accepted header overflow
 and the later reading-test and visual-reference updates. Focused graphics passes

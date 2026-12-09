@@ -80,7 +80,7 @@ test('expands one photo at a time, keeps movement, and stays in bounds after res
     await page.screenshot({ path: `.impeccable/review/gallery-moving-${testInfo.project.name}.png` });
 });
 
-test('background and floating-media clicks navigate without hijacking posts or controls', async ({ page }, testInfo) => {
+test('background and floating-media clicks navigate without hijacking posts or controls', async ({ page, browserName }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
     await page.locator('.content').first().click({ position: { x: 30, y: 80 } });
     await expect(page).toHaveURL(/\/$/);
@@ -94,7 +94,12 @@ test('background and floating-media clicks navigate without hijacking posts or c
     await page.mouse.click(picture!.x + picture!.width / 2, picture!.y + picture!.height / 2);
     await expect(page).toHaveURL(/\/gallery\/?$/);
     await page.goto('/');
-    await page.getByRole('link', { name: 'Gallery', exact: true }).focus();
+    await page.getByRole('button', { name: 'U WANNA STEAL MY SWAG', exact: true }).focus();
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    const gallery = page.getByRole('link', { name: 'Gallery', exact: true });
+    await expect(gallery).toBeFocused();
+    await expect(gallery).toHaveCSS('opacity', '1');
+    await expect(gallery).toBeInViewport();
     await page.keyboard.press('Enter'); await expect(page).toHaveURL(/\/gallery\/?$/);
 });
 

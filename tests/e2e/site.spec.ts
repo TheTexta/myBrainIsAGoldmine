@@ -9,8 +9,7 @@ import { localRequestsOnly } from '../support/browser';
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 // Presentation classes/inline geometry intentionally change in the Tailwind migration.
 // Read image identities from the ORIGINAL revision, never regenerate archival hashes.
-function originalImages(path: string) {
-    const document = parse(execFileSync('git', ['show', `${legacy.sourceRevision}:${path.slice(1)}`], { encoding: 'utf8' }));
+function originalImages(document: DefaultTreeAdapterMap['document']) {
     const images: (string | null)[][] = [];
     const visit = (node: DefaultTreeAdapterMap['node']) => {
         if ('tagName' in node && node.tagName === 'img') {
@@ -21,8 +20,7 @@ function originalImages(path: string) {
     visit(document);
     return images;
 }
-function originalEmbeds(path: string) {
-    const document = parse(execFileSync('git', ['show', `${legacy.sourceRevision}:${path.slice(1)}`], { encoding: 'utf8' }));
+function originalEmbeds(document: DefaultTreeAdapterMap['document']) {
     const embeds: string[][][] = [];
     const visit = (node: DefaultTreeAdapterMap['node']) => {
         if ('tagName' in node && node.tagName === 'iframe') embeds.push(node.attrs.filter((attribute) => attribute.name !== 'title').map(({ name, value }) => [name, value]).sort());
@@ -41,20 +39,38 @@ for (const [path, baseline] of Object.entries(legacy.pages)) {
         const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
         const response = await page.goto(path);
         expect(response?.status()).toBe(200);
+        const source = execFileSync('git', ['show', `${legacy.sourceRevision}:${path.slice(1)}`], { encoding: 'utf8' });
+        const original = parse(source);
         const snapshot = await page.evaluate(() => ({
             title: document.title,
-            text: [...document.querySelectorAll('header,h1,h2,p,li,button,a')].filter((el) => !el.closest('[data-ui]')).map((el) => [el.tagName, el.textContent!.replace(/\s+/g, ' ').trim()]),
             images: [...document.images].filter((el) => !el.closest('#post-image-viewer, [data-floating-images]')).map((el) => [el.getAttribute('data-original-src') ?? el.getAttribute('src'), el.getAttribute('id')]),
             embeds: [...document.querySelectorAll('iframe')].map((el) => [...el.attributes].filter((a) => a.name !== 'title').map((a) => [a.name, a.value]).sort()),
-            links: [...document.querySelectorAll('a')].filter((el) => !el.closest('[data-ui]')).map((el) => [el.getAttribute('href'), el.textContent!.replace(/\s+/g, ' ').trim()]),
             contentSections: document.querySelectorAll('.content').length,
         }));
         expect(snapshot.title).toBe(baseline.title);
         // Approved layout: one paper container per entry, not the seven archival groups.
         expect(snapshot.contentSections).toBe(path === '/index.html' ? 11 : baseline.contentSections);
-        expect(snapshot.images).toEqual(originalImages(path));
-        expect(snapshot.embeds).toEqual(originalEmbeds(path)); // Titles are intentionally improved for accessibility.
-        for (const key of ['text', 'links'] as const) expect(hash(snapshot[key]), `${key} differs from the original HTML`).toBe(baseline[`${key}Sha256`]);
+        expect(snapshot.images).toEqual(originalImages(original));
+        expect(snapshot.embeds).toEqual(originalEmbeds(original)); // Titles are intentionally improved for accessibility.
+        const copy = await page.evaluate(({ source, path }) => {
+            const readCopy = (doc: Document) => {
+                const nodes = (selector: string) => [...doc.querySelectorAll(selector)].filter(el => !el.closest('[data-ui]'));
+                const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
+                return {
+                    text: nodes('header,h1,h2,p,li,button,a').map(el => [el.tagName, text(el)]),
+                    links: nodes('a').map(el => [el.getAttribute('href'), text(el)]),
+                };
+            };
+            const archive = new DOMParser().parseFromString(source, 'text/html');
+            const frozen = readCopy(archive);
+            // These two editorial changes are the only exceptions to the original copy and destinations.
+            archive.querySelector('footer a.footer-link')?.setAttribute('href', 'https://dextery.dev');
+            if (path === '/1.html') archive.querySelector('.main > p.text')!.textContent = "Hi I'm mallory";
+            return { frozen, expected: readCopy(archive), actual: readCopy(document) };
+        }, { source, path });
+        expect(hash(copy.frozen.text)).toBe(baseline.textSha256);
+        expect(hash(copy.frozen.links)).toBe(baseline.linksSha256);
+        expect(copy.actual).toEqual(copy.expected);
         expect(errors).toEqual([]);
     });
 }

@@ -71,8 +71,9 @@
     .gallery-controls { @apply absolute z-1; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
     .gallery-back { @apply m-0 w-auto font-ui; font-size: 20px; line-height: 1; font-synthesis: none; }
     .gallery-back:focus-visible { outline: none; }
-    .gallery-entry-link:focus-visible { @apply outline-4 outline-offset-4 outline-white; }
-    .gallery-entry-link { @apply m-0 flex min-h-11 w-auto items-center border-0; font-size: 1rem; }
+    .gallery-entry-link:focus { @apply bg-black outline-4 outline-offset-4 outline-white; }
+    .gallery-entry-link { @apply absolute left-4 top-4 z-2 m-0 flex min-h-11 w-auto items-center border-0 px-3; font-size: 1rem; }
+    .gallery-entry-link:not(:focus) { @apply pointer-events-none opacity-0; }
     .site-header { @apply border-b-4 border-0 text-3xl sm:text-6xl lg:text-7xl xl:text-8xl}
     .header-title { @apply mx-auto block font-ui; white-space: nowrap; font-synthesis: none; }
     .site-header-action { @apply m-0 block w-full cursor-pointer border-0 bg-black p-0 text-white; font: inherit; }

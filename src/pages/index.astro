@@ -27,6 +27,7 @@ const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
     <CrtOverlay />
     <FloatingImages />
     <SiteHeader interactive />
+    <a href="/gallery" class="gallery-entry-link" data-ui>Gallery</a>
     <div class="site-container feed-container">
         <CatToggle />
         {unavailable ? (
@@ -38,7 +39,7 @@ const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
             </div>
         ))}
     </div>
-    <SiteFooter gallery />
+    <SiteFooter />
     <ImageViewer />
     <script>
         import { mountGlitterParallax } from '../lib/glitter-parallax';
