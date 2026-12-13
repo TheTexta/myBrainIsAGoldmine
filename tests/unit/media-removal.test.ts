@@ -11,7 +11,7 @@ const media: Media = { id, content_type: 'image/png', size_bytes: bytes.length, 
     state: 'ready', upload_key: `incoming/${id}`, object_key: `originals/${id}.png`,
     ownership_verified: true, storage_scope: scope, ever_public: false, removal_state: 'deleting' };
 function storage(options: { wrongHash?: boolean; headError?: boolean; uncertainDelete?: boolean; noIncoming?: boolean; missingOriginal?: boolean;
-    missingEtag?: 'original' | 'incoming'; changeBeforeDelete?: string } = {}) {
+    missingEtag?: 'original' | 'incoming'; changeBeforeDelete?: string; notFoundName?: string; lateIncoming?: boolean } = {}) {
     const objects = new Map<string,string>([[media.object_key, '"original-1"']]);
     if (!options.noIncoming) objects.set(media.upload_key, '"incoming-1"');
     const removed: string[] = [];
@@ -24,7 +24,7 @@ function storage(options: { wrongHash?: boolean; headError?: boolean; uncertainD
         }
         if (command instanceof HeadObjectCommand) {
             if (options.headError) throw new Error('Inspection unavailable');
-            if (!objects.has(key)) throw { $metadata: { httpStatusCode: 404 } };
+            if (!objects.has(key)) throw { name: options.notFoundName ?? 'NotFound', $metadata: { httpStatusCode: 404 } };
             return { ContentLength: bytes.length, ETag: options.missingEtag === 'incoming' && key === media.upload_key ? undefined : objects.get(key) };
         }
         if (command instanceof DeleteObjectCommand) {
@@ -32,6 +32,7 @@ function storage(options: { wrongHash?: boolean; headError?: boolean; uncertainD
             if (!command.input.IfMatch || command.input.IfMatch !== objects.get(key)) throw { $metadata: { httpStatusCode: 412 } };
             removed.push(key);
             objects.delete(key);
+            if (options.lateIncoming) objects.set(media.upload_key, '"new"');
             if (options.uncertainDelete) throw new Error('Response lost after removal');
             return {};
         }
@@ -53,6 +54,17 @@ describe('verified managed object removal', () => {
         const store = storage({ noIncoming: true });
         await removeManagedObjects(media, store as any, 'test', scope);
         expect(store.removed).toEqual([media.object_key]);
+    });
+    it('does not treat a missing bucket as an absent incoming object', async () => {
+        const store = storage({ noIncoming: true, notFoundName: 'NoSuchBucket' });
+        await expect(removeManagedObjects(media, store as any, 'test', scope)).rejects.toMatchObject({ name: 'NoSuchBucket' });
+        expect(store.removed).toEqual([]);
+    });
+    it('does not remove or silently accept a late incoming object', async () => {
+        const store = storage({ noIncoming: true, lateIncoming: true });
+        await expect(removeManagedObjects(media, store as any, 'test', scope)).rejects.toThrow('appeared during removal');
+        expect(store.removed).toEqual([media.object_key]);
+        expect(store.objects.get(media.upload_key)).toBe('"new"');
     });
     it('makes no destructive call on incomplete ownership, publication history or noncanonical keys', async () => {
         for (const change of [{ ownership_verified: false }, { ever_public: true }, { removal_state: 'active' as const },

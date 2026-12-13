@@ -141,6 +141,8 @@ Restored the selected strictly-under-five-minute public text-only outage copy,
 with same-process hide/delete invalidation and documented other-process bounds.
 Private/media denial does not use that copy. Added mandatory pinned `IfMatch`
 on both object deletions, including missing-ETag and changed-version regressions.
+Only object-not-found 404s count as missing. An incoming key absent from the
+review is checked again at finalization, never sent to DELETE.
 Both unreleased migrations were renumbered as above with byte-identical SQL.
 
 Offline checks: **88 unit tests**, isolated DB/real concurrency suite and **20**

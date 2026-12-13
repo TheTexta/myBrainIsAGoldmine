@@ -41,6 +41,12 @@ export async function getMedia(client: SupabaseClient, id: string): Promise<Medi
     return data as Media;
 }
 
+// A missing bucket or unknown endpoint response is not evidence about a key.
+export function isMissingObject(error: unknown) {
+    const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+    return failure?.$metadata?.httpStatusCode === 404 && (failure.name === 'NotFound' || failure.name === 'NoSuchKey');
+}
+
 export async function uploadUrl(media: Media, editor: SupabaseClient): Promise<string> {
     // Check server-only completion credentials before issuing any upload capability.
     const privileged = privilegedSupabase();
@@ -52,8 +58,7 @@ export async function uploadUrl(media: Media, editor: SupabaseClient): Promise<s
             await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
             throw new HttpError(409, 'This storage identity already exists. Keep it for review and reserve a new upload.');
         } catch (error) {
-            if (!(error && typeof error === 'object' && '$metadata' in error &&
-                (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404)) throw error;
+            if (!isMissingObject(error)) throw error;
         }
     }
     const attested = await privileged.rpc('mybrain_attest_media_ownership', { p_id: media.id, p_storage_scope: scope });
