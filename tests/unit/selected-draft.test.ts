@@ -124,4 +124,56 @@ describe('selected draft workflow', () => {
         draft.select(null);
         expect(draft.document).toBeNull();
     });
+    it('deletes a saved draft with its named confirmation/revision and removes local content', async () => {
+        const request = vi.fn().mockResolvedValue({ id: 'one', deleted: true });
+        const draft = createSelectedDraft(request);
+        draft.select(entry()); draft.setInventory([entry(), entry('two')]);
+        await draft.deletePost();
+        expect(request).toHaveBeenCalledExactlyOnceWith('posts/one', { revision: 1, confirmationTitle: 'Original' }, 'DELETE');
+        expect(draft.snapshot).toMatchObject({ post: null, dirty: false, deletionUncertain: false, posts: [{ id: 'two' }] });
+        expect(draft.document).toBeNull();
+        draft.setInventory([entry()]);
+        expect(draft.snapshot.posts).toEqual([]);
+        expect(() => draft.select(entry())).toThrow('Reload this page');
+    });
+    it('rejects live posts and unsaved edits before sending deletion', async () => {
+        const request = vi.fn();
+        const draft = createSelectedDraft(request);
+        for (const state of ['legacy', 'published'] as const) {
+            draft.select({ ...entry(), state });
+            await expect(draft.deletePost()).rejects.toThrow('Unpublish');
+        }
+        draft.select(entry()); draft.change({ title: 'Unsaved title' });
+        await expect(draft.deletePost()).rejects.toThrow('Save your draft');
+        expect(request).not.toHaveBeenCalled();
+    });
+    it('blocks stale saves, publication and retries after uncertain or invalid deletion acknowledgements', async () => {
+        for (const outcome of ['network', 'invalid']) {
+            const request = vi.fn();
+            if (outcome === 'network') request.mockRejectedValue(new Error('Network lost after commit'));
+            else request.mockResolvedValue({});
+            const draft = createSelectedDraft(request);
+            draft.select(entry());
+            await expect(draft.deletePost()).rejects.toThrow('Deletion could not be confirmed');
+            expect(draft.snapshot.deletionUncertain).toBe(true);
+            expect(draft.document).toEqual(entry().document);
+            await expect(draft.save()).rejects.toThrow('Reload this page');
+            await expect(draft.publish()).rejects.toThrow('Reload this page');
+            await expect(draft.deletePost()).rejects.toThrow('Reload this page');
+            expect(request).toHaveBeenCalledTimes(1);
+        }
+    });
+    it('ignores late save acknowledgements and stale inventory after confirmed deletion', async () => {
+        const pending = deferred();
+        const request = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ id: 'one', deleted: true });
+        const draft = createSelectedDraft(request);
+        draft.select(entry()); draft.setInventory([entry()]);
+        const saving = draft.save();
+        await draft.deletePost();
+        pending.resolve({ revision: 2 }); await saving;
+        draft.setInventory([entry()]);
+        expect(draft.snapshot.post).toBeNull();
+        expect(draft.snapshot.posts).toEqual([]);
+        expect(draft.document).toBeNull();
+    });
 });

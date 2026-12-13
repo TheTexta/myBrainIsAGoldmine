@@ -94,7 +94,7 @@ probe can delay rendering until the platform/network timeout. No custom probe
 cache or timeout wrapper was added. For a much larger catalogue, separately
 review storing intrinsic dimensions rather than replacing the native pipeline.
 
-### Deferred players and outage copy
+### Deferred players and fail-closed outages
 
 Public Spotify/VideoPress frames retain their dimensions, names and permissions
 but have no active `src` in delivered HTML. A small observer activates them within
@@ -106,14 +106,10 @@ are unchanged.
 
 Public feed responses remain `no-store`. Live publication inventory is checked
 on every subsequent request with a three-second total read deadline; only
-concurrent reads and unchanged document rendering are shared. A successful
-anonymous read also seeds a separate attribute-free text/formatting snapshot.
-Only during a service outage may that
-snapshot render, for less than five minutes since the last successful read.
-No images, players, media/download links, CSS URLs, signed capabilities or
-private preview content enter the outage response. Cold, expired, incomplete,
-invalid-document and authorization-error cases fail closed. A successfully
-observed withdrawal immediately replaces the cached public copy.
+concurrent reads and unchanged document rendering are shared. Outages,
+incomplete inventories, invalid documents and denied reads fail closed with 503,
+even after a successful read. The earlier five-minute text fallback is removed:
+another process may have deleted an entry since the cached text was observed.
 
 This adds **no media cache or stale-if-error header**. `/media/<uuid>` and private
 preview/editor APIs keep their existing live authorization/no-store behavior.

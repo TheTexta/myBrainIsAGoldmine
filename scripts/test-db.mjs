@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
+import { testDeletionConcurrency } from '../tests/db/deletion-concurrency.mjs';
 
 // A disposable local container only: no connection strings, ports, volumes, or
 // shared services. Never substitute the production database for this harness.
@@ -29,11 +30,14 @@ try {
         grant usage on schema auth to anon, authenticated, service_role;
         grant execute on function auth.uid() to anon, authenticated, service_role;
     `;
-    const migration = readFileSync(new URL('../supabase/migrations/202610300001_mybrain_publishing.sql', import.meta.url), 'utf8');
+    const directory = new URL('../supabase/migrations/', import.meta.url);
+    const migration = readdirSync(directory).filter((name) => name.endsWith('.sql')).sort()
+        .map((name) => readFileSync(new URL(name, directory), 'utf8')).join('\n');
     const tests = readFileSync(new URL('../tests/db/publishing.sql', import.meta.url), 'utf8');
     execFileSync('docker', ['exec', '-i', container, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
         input: `${bootstrap}\n${migration}\n${tests}`, stdio: ['pipe', 'inherit', 'inherit'],
     });
+    await testDeletionConcurrency(container);
     console.log('Isolated database authorization and publication checks passed.');
 } finally {
     if (container && /^[a-f0-9]{64}$/.test(container)) execFileSync('docker', ['rm', '--force', container], { stdio: 'ignore' });

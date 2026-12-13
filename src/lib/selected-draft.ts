@@ -1,21 +1,24 @@
 export type PublicationState = 'draft' | 'legacy' | 'published' | 'hidden';
 export interface Summary { id: string; title: string; revision: number; legacy_key: string | null; state: PublicationState; hasUnpublishedChanges?: boolean; }
 export interface Post extends Summary { document: unknown; legacyHtml: string | null; }
-type Request = (path: string, body: unknown) => Promise<Partial<Post>>;
+type Request = (path: string, body: unknown, method?: 'DELETE') => Promise<Partial<Post> & { deleted?: boolean }>;
 
 // The editor's frequently changing document stays outside the render snapshot.
 // A selection generation also distinguishes leaving and returning to the same ID.
 // The UI serializes save/publish/hide commands; edits may arrive during any await.
 export function createSelectedDraft(request: Request) {
-    let snapshot: { post: Post | null; dirty: boolean; posts: Summary[] } = { post: null, dirty: false, posts: [] };
+    let snapshot: { post: Post | null; dirty: boolean; posts: Summary[]; deletionUncertain: boolean } = { post: null, dirty: false, posts: [], deletionUncertain: false };
+    const unavailable = new Set<string>();
     let document: unknown = null;
     let version = 0, selection = 0;
     function inventory(next: Post) {
+        if (unavailable.has(next.id)) return;
         const posts = snapshot.posts.some((item) => item.id === next.id)
             ? snapshot.posts.map((item) => item.id === next.id ? next : item) : [next, ...snapshot.posts];
         snapshot = { ...snapshot, posts };
     }
     function acknowledge(next: Post, generation: number, sentVersion: number, saved: boolean) {
+        if (unavailable.has(next.id)) return;
         inventory(next);
         if (generation !== selection) return;
         const unchanged = sentVersion === version;
@@ -25,6 +28,7 @@ export function createSelectedDraft(request: Request) {
     async function save() {
         const post = snapshot.post;
         if (!post) return;
+        assertWritable(post);
         const sentVersion = version, generation = selection;
         const sentDocument = structuredClone(document);
         const saved = await request('posts', { id: post.id, revision: post.revision, title: post.title, document: sentDocument });
@@ -32,14 +36,18 @@ export function createSelectedDraft(request: Request) {
         acknowledge(next, generation, sentVersion, true);
         return next;
     }
+    function assertWritable(post: Post) {
+        if (unavailable.has(post.id)) throw new Error('Reload this page to check deletion before taking any further action on this entry.');
+    }
     return {
         get snapshot() { return snapshot; },
         get document() { return document; },
         get version() { return version; },
-        setInventory(posts: Summary[]) { snapshot = { ...snapshot, posts }; },
+        setInventory(posts: Summary[]) { snapshot = { ...snapshot, posts: posts.filter((post) => !unavailable.has(post.id)) }; },
         select(post: Post | null) {
+            if (post) assertWritable(post);
             selection++; version++; document = post?.document ?? null;
-            snapshot = { ...snapshot, post, dirty: false };
+            snapshot = { ...snapshot, post, dirty: false, deletionUncertain: false };
         },
         change(change: { document: unknown } | { title: string }) {
             if (!snapshot.post) return;
@@ -54,9 +62,11 @@ export function createSelectedDraft(request: Request) {
         async publish() {
             const post = snapshot.post;
             if (!post) return;
+            assertWritable(post);
             const sentVersion = version, generation = selection;
             const saved = snapshot.dirty || !post.revision ? await save() : post;
             if (!saved) return;
+            assertWritable(saved);
             if (version !== sentVersion) throw new Error('The text changed while saving. Your draft is retained; publish again to include the latest changes.');
             let result;
             try { result = await request('publish', { id: saved.id, revision: saved.revision, action: 'publish' }); }
@@ -67,9 +77,30 @@ export function createSelectedDraft(request: Request) {
         async hide() {
             const post = snapshot.post;
             if (!post) return;
+            assertWritable(post);
             const sentVersion = version, generation = selection;
             const result = await request('publish', { id: post.id, revision: post.revision, action: 'hide' });
             acknowledge({ ...post, ...result, hasUnpublishedChanges: false }, generation, sentVersion, false);
+        },
+        async deletePost() {
+            const post = snapshot.post;
+            if (!post) return;
+            assertWritable(post);
+            if (post.state === 'published' || post.state === 'legacy') throw new Error('Unpublish this entry before deleting it.');
+            if (snapshot.dirty) throw new Error('Save your draft before deleting it.');
+            unavailable.add(post.id);
+            try {
+                const result = await request(`posts/${post.id}`, { revision: post.revision, confirmationTitle: post.title }, 'DELETE');
+                if (result.id !== post.id || result.deleted !== true) throw new Error('Invalid deletion acknowledgement');
+            } catch {
+                snapshot = { ...snapshot, deletionUncertain: snapshot.post?.id === post.id };
+                throw new Error('Deletion could not be confirmed. Reload this page to check the saved entries before doing anything else. Do not retry or save this entry.');
+            }
+            snapshot = { ...snapshot, posts: snapshot.posts.filter((item) => item.id !== post.id) };
+            if (snapshot.post?.id === post.id) {
+                selection++; version++; document = null;
+                snapshot = { ...snapshot, post: null, dirty: false, deletionUncertain: false };
+            }
         },
     };
 }

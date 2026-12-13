@@ -146,19 +146,19 @@ test('retains the mirror animation', async ({ page }) => {
     expect(frames.size).toBeGreaterThan(1);
 });
 
-test('outage copy never resurrects a known withdrawn entry or its media', async ({ request }) => {
+test('outages fail closed rather than resurrecting withdrawn writing or media', async ({ request }) => {
     const signed = await request.post('http://127.0.0.1:54329/auth/v1/token', { data: { email: 'editor@local.test' } });
     const { access_token } = await signed.json();
-    const headers = { Authorization: `Bearer ${access_token}`, Origin: 'http://127.0.0.1:4323' };
+    const headers = { Authorization: `Bearer ${access_token}`, Origin: String(test.info().project.use.baseURL) };
     const hidden = await request.post('/api/admin/publish', { headers, data: { id: 'b1710000-0000-4000-8000-000000000001', revision: 0, action: 'hide' } });
     expect(hidden.status()).toBe(200);
     expect((await request.get('/')).status()).toBe(200); // Seed only the current anonymous projection.
     await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: true } });
     const response = await request.get('/');
-    expect(response.status()).toBe(200);
+    expect(response.status()).toBe(503);
     expect(response.headers()['cache-control']).toBe('no-store');
     const html = await response.text();
-    expect(html).toContain('Showing a recent text-only copy');
+    expect(html).toContain('The writing is temporarily unavailable');
     expect(html).not.toContain('Protected: my brain is a goldmine.');
     const media: string[] = [];
     const visit = (node: DefaultTreeAdapterMap['node'], inPost = false) => {

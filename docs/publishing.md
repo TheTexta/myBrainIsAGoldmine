@@ -16,7 +16,52 @@
    preserves unsaved text.
 5. **Unpublish**, beside the publishing controls, removes the entry and revokes
    new original-route reads of its exclusive media. Saved drafts and original
-   objects remain. Previously optimized copies may remain natively cached.
+    objects remain. Previously optimized copies may remain natively cached.
+6. For a saved unpublished draft or hidden entry, **Delete permanently** opens
+   the browser's accessible confirmation naming the entry and explaining that
+   draft content/history cannot be recovered. Cancel changes nothing. Save or
+   discard unsaved edits first; live/original entries must be unpublished first.
+   Confirmation removes the working draft, closes its editor/preview and removes
+   it from Entries. Images, video, upload reservations, shared references and
+   original archival files are not deleted. Content-free publication identity,
+   timestamps and a private deletion audit remain.
+
+### Local deletion migration handoff (not deployed)
+
+`supabase/migrations/202612120001_mybrain_delete_posts.sql` follows the existing
+publishing migration. It requires separate target review, backup, approval and
+application before deploying deletion-capable code. No migration or production
+deletion is authorized by a local implementation/check.
+
+The new RPC runs with the editor's bearer token, checks site membership again
+inside the database, locks the stable identity/draft, and verifies the saved
+revision and exact confirmation title. It rejects live `published` **and**
+`legacy` rows. Hide, save and delete serialize on the draft row; save/delete also
+share the creation lock. A permanent private identity reservation rejects stale
+saves and even creation retries with revision zero. Delete replay is not reported
+as a new success. Never use the service-role client for this RPC.
+
+The sole stored working version is `mybrain_drafts`; there is no separate draft
+revision-history table. Deletion removes that content, not a recoverable archive.
+Hidden publication rows remain as content-free tombstones (including never-live
+drafts), so an original cannot reappear from repository archival markup. Their
+foreign key to working drafts is removed deliberately. Private
+`mybrain_private.deleted_posts` retains only UUID, next revision, time and actor
+UUID, with no title/document and no browser/table grants. Do not purge these
+identity reservations or public tombstones during maintenance.
+
+An uncertain/failed deletion is never automatically retried. The open entry is
+locked against saves/publication/deletion until a page reload reconciles the
+authoritative inventory; a late save acknowledgement cannot re-add a removed
+entry. A network error may mean the deletion committed. Check the saved inventory,
+not the presence of an old editor tab, before deciding what happened.
+
+Deploy the fail-closed feed together with this feature: an older instance's
+five-minute text outage cache could expose deleted writing. Do not roll back to
+that behavior or remove CMS configuration after editorial removals. Existing
+downloads, native image derivatives, private signed image URLs and database
+backups have their existing independent lifetimes; this is not an asset/cache
+purge or backup-erasure operation.
 
 Every entry has its own paper container, including the eleven original entries.
 New entries appear above originals; original grouping metadata and archival
@@ -171,14 +216,13 @@ existing names. After separate approval, a database administrator grants a known
 existing Supabase user membership in `mybrain_editors`. Never put user IDs or
 credentials into seed files or browser configuration.
 
-Once configured, cold/expired outage reads and incomplete/invalid inventories
-return HTTP 503 rather than restoring archival entries. A warm process may serve
-only its last successfully read **anonymous public text**, stripped of all media,
-links and attributes, for strictly less than **five minutes** during an outage.
-Failures never extend that deadline. Live inventory is checked on subsequent
-requests; an observed withdrawal immediately replaces this copy. Drafts, private
-previews and media authorization are never cached by this mechanism. Feed HTTP
-responses remain `no-store`; no blanket stale response policy is applied.
+Once configured, every outage and incomplete/invalid inventory returns HTTP 503
+rather than restoring archival or formerly public writing. Even a warm process
+cannot know whether another process deleted an entry during the outage. Live
+inventory is checked on subsequent requests before reusing rendered documents;
+hidden tombstones suppress original entries. Drafts, private previews and media
+authorization are never cached by this mechanism. Feed HTTP responses remain
+`no-store`; no stale response policy is applied.
 Removing all CMS configuration restores the archived original site; **that is not a safe rollback
 after editorial removals**. Roll back code with compatible database/R2 state, and
 retain private/public snapshots before a production switch.

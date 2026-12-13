@@ -7,13 +7,13 @@ const outsiderId = '22222222-2222-4222-8222-222222222222';
 const seed = [...readFileSync(new URL('../../supabase/migrations/202610300001_mybrain_publishing.sql', import.meta.url), 'utf8')
     .matchAll(/\('(b171[^']+)','([^']+)',(\d+),(\d+),'([^']+)'\)/g)]
     .map(([, id, legacy_key, group, position, title]) => ({ id, legacy_key, group_index: Number(group), position: Number(position), title, revision: 0, document: null }));
-let drafts, publications, media, objects, outage, clock;
+let drafts, publications, media, objects, deleted, outage, clock;
 const timestamp = () => new Date(clock += 1000).toISOString();
 function reset() {
     clock = Date.parse('2026-01-01T00:00:00Z');
     drafts = new Map(seed.map((entry) => [entry.id, { ...structuredClone(entry), updated_at: timestamp() }]));
     publications = new Map(seed.map((entry) => [entry.id, { ...entry, title: null, document: null, state: 'legacy', published_at: null }]));
-    media = new Map(); objects = new Map(); outage = false;
+    media = new Map(); objects = new Map(); deleted = new Set(); outage = false;
 }
 reset();
 const user = (id) => ({ id, aud: 'authenticated', role: 'authenticated', email: id === editorId ? 'editor@local.test' : 'outsider@local.test', app_metadata: {}, user_metadata: {}, identities: [], created_at: '2026-01-01T00:00:00Z' });
@@ -69,6 +69,7 @@ createServer(async (request, response) => {
     if (table === 'mybrain_drafts') return json([...drafts.values()].filter((post) => !url.searchParams.has('id') || post.id === url.searchParams.get('id').slice(3)));
     if (table === 'mybrain_media') return json([...media.values()].filter((row) => row.id === url.searchParams.get('id')?.slice(3)));
     if (table === 'mybrain_save_draft') {
+        if (deleted.has(body.p_id)) return json({ code: '40001' }, 409);
         const old = drafts.get(body.p_id);
         if ((old?.revision ?? 0) !== body.p_expected_revision) return json({ code: '40001' }, 409);
         const post = { ...old, id: body.p_id, title: body.p_title, document: body.p_document,
@@ -77,11 +78,22 @@ createServer(async (request, response) => {
     }
     if (table === 'mybrain_publish') {
         const post = drafts.get(body.p_id);
-        if (!post || post.revision !== body.p_expected_revision) return json({ code: '40001' }, 409);
+        if (!post) return json({ code: 'P0002' }, 404);
+        if (post.revision !== body.p_expected_revision) return json({ code: '40001' }, 409);
         post.revision++;
         post.updated_at = timestamp();
         publications.set(post.id, { ...post, published_at: post.updated_at, state: body.p_action === 'publish' ? 'published' : 'hidden', title: body.p_action === 'publish' ? post.title : null, document: body.p_action === 'publish' ? post.document : null });
         return json({ state: body.p_action === 'publish' ? 'published' : 'hidden', revision: post.revision });
+    }
+    if (table === 'mybrain_delete_post') {
+        const post = drafts.get(body.p_id);
+        if (!post) return json({ code: 'P0002' }, 404);
+        if (post.revision !== body.p_expected_revision || post.title !== body.p_confirmation_title) return json({ code: '40001' }, 409);
+        const publication = publications.get(post.id);
+        if (publication && publication.state !== 'hidden') return json({ code: '23514' }, 400);
+        publications.set(post.id, { ...post, ...publication, state: 'hidden', title: null, document: null });
+        drafts.delete(post.id); deleted.add(post.id);
+        return json({ id: post.id, deleted: true });
     }
     if (table === 'mybrain_reserve_media') {
         const row = { id: body.p_id, upload_key: `incoming/${body.p_id}`, object_key: `originals/${body.p_id}.png`, content_type: body.p_type, size_bytes: body.p_size, state: 'pending', sha256: null };

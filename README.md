@@ -12,7 +12,8 @@ separate browser-based BlockNote publishing editor.
   viewer, and a floating-media gallery.
 - Preserves `/index.html`, `/1.html`, `/12.html`, and `/3.html`.
 - Lets authorized editors import original entries, write private drafts, upload
-  images, insert Spotify/VideoPress embeds, and publish or unpublish.
+  images, insert Spotify/VideoPress embeds, publish/unpublish, and permanently
+  delete unpublished drafts or hidden entries with a named confirmation.
 - Uses responsive Astro images and decorative CRT/parallax effects, with
   reduced-motion and media-lifecycle safeguards.
 
@@ -65,10 +66,8 @@ checks that run on pull requests and pushes to `main`.
 - Spotify/VideoPress players are inert until within 300px of the viewport or
   explicitly loaded; keyboard controls and no-JavaScript provider links remain.
 - Feed reads share in-flight work and reuse unchanged rendered public documents,
-  but still check live publication state. During an outage only a previously
-  public **text-only** copy may survive, for strictly less than **five minutes**
-  since its last successful read. Cold/expired/invalid reads fail closed; no
-  stale media, links, signed URLs, drafts, or blanket HTTP stale cache is added.
+  but always check live publication state. Outages fail closed, even with a warm
+  cache, so deleted writing cannot return through a stale text fallback.
 - BlockNote JSON, private drafts, and public projections stay separate; server
   checks and site-specific database membership guard editorial actions.
 - Originals and archival markup are retained. Astro optimizes public stills;

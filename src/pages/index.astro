@@ -15,9 +15,8 @@ import { deferEmbeds } from '../lib/deferred-embeds';
 export const prerender = false;
 let groups: FeedEntry[][] = [];
 let unavailable = false;
-let stale = false;
 try {
-    ({ groups, stale } = await loadFeed());
+    ({ groups } = await loadFeed());
     await Promise.all(groups.flat().map(async (entry) => { entry.html = deferEmbeds(await responsiveImages(accessiblePostMarkup(entry.html, entry.title), Astro.url.origin, entry.id)); }));
 }
 catch { unavailable = true; Astro.response.status = 503; }
@@ -32,7 +31,6 @@ const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
     <a href="/gallery" class="gallery-entry-link" data-ui>Gallery</a>
     <div class="site-container feed-container">
         <CatToggle />
-        {stale && <p class="feed-notice" role="status" data-ui>Showing a recent text-only copy while publishing is unavailable. Media will return when the service recovers.</p>}
         {unavailable ? (
             <div class="content tinos-regular" style={paperStyle}><h1>Back soon.</h1><p>The writing is temporarily unavailable. Please try again in a moment.</p></div>
         ) : groups.flat().map((entry) => (

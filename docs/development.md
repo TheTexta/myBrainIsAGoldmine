@@ -81,7 +81,15 @@ non-local browser requests.
 - `test:e2e` and `test:graphics` start localhost Supabase/R2 protocol doubles on
   port 54329 and a fixture-configured app on port 4323. They do not establish real
   Auth/S3 acceptance. Do not run these and the import differential concurrently;
-  the configured servers refuse to reuse occupied ports.
+   the configured servers refuse to reuse occupied ports.
+- For low-disk deletion acceptance without any build, run
+  `MYBRAIN_E2E_DEV=1 node node_modules/@playwright/test/cli.js test tests/e2e/deletion.spec.ts`.
+  This uses the same loopback doubles with Astro development mode, disables `.env`
+  loading and keeps Vite/Astro caches under `.verify/`, not shared `node_modules`.
+  It does not replace release-build acceptance or real Auth/S3 checks.
+  If the app port is occupied, set `MYBRAIN_E2E_PORT` to an unused local port;
+  never stop or reuse an unrelated server. Other suites' fixed-origin assertions
+  still require their documented default port.
 - **Rebuild with `npm run build` before using output after browser or adapter
   tests.** Browser builds contain fake public configuration. `test:visual` also
   builds with Supabase disabled; do not mistake it for a configured release build.
@@ -127,10 +135,10 @@ repository ruleset needs separate approval.
 - `src/lib/documents.ts` — bounded JSON validation and escaped public rendering.
 - `src/lib/deferred-embeds.ts` / `deferred-embeds-client.ts` — public-only inert
   Spotify/VideoPress presentation and small observer/keyboard activation code.
-- `src/lib/feed.ts` / `feed-copy.ts` — live anonymous publication reads, in-flight
-  coalescing/render reuse, and attribute-free, media-free five-minute outage copy.
-  The process-local cache is cold after restart and isolated by public backend
-  configuration. It never reads editor drafts or caches media authorization.
+- `src/lib/feed.ts` — live anonymous publication reads and in-flight
+  coalescing/render reuse. Outages always fail closed, including warm caches,
+  because another process may have permanently deleted previously public text.
+  It never reads editor drafts or caches media authorization.
 - `src/components/admin/` / `src/lib/selected-draft.ts` — isolated editor UI,
   draft revisions, acknowledgements, and publication sequencing; documents stay
   outside React render snapshots.
@@ -140,6 +148,9 @@ repository ruleset needs separate approval.
   `floating-images.ts` — measured layout, browser/media lifecycle, and collision math.
 - `src/styles/` — site-owned Tailwind tokens/styles, isolated from vendor editor CSS.
 - `supabase/migrations/` — site-owned SQL requiring separate review and application.
+  The disposable database suite applies all migrations in filename order and
+  exercises deletion authorization, immutable identities, shared media and real
+  concurrent save/delete lock ordering using synthetic data only.
 - `public/` — retained original published assets and archival `/style.css`;
   live pages/previews use compiled `src/styles/public.css`. Root PSD sources stay
   outside published output.

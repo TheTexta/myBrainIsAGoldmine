@@ -98,8 +98,52 @@ set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 select pg_temp.expect_error($q$select public.mybrain_publish('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'publish')$q$, '23514');
 reset role;
 
+-- Permanent deletion is authorized, hide-first, revision/title checked, and
+-- content-free. It must not touch shared media or allow an identity to reappear.
+select pg_temp.assert_true(not has_function_privilege('anon', 'public.mybrain_delete_post(uuid,bigint,text)', 'execute'), 'anonymous deletion denied');
+set role anon;
+select pg_temp.expect_error('select * from mybrain_private.deleted_posts', '42501');
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_error($q$select public.mybrain_delete_post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'With image')$q$, '42501');
+set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+select pg_temp.expect_error($q$delete from public.mybrain_drafts where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'$q$, '42501');
+select pg_temp.expect_error($q$select public.mybrain_delete_post('b1710000-0000-4000-8000-000000000001',0,'Protected: my brain is a goldmine.')$q$, '23514');
+select pg_temp.expect_error($q$select public.mybrain_delete_post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',5,'With image')$q$, '40001');
+select pg_temp.expect_error($q$select public.mybrain_delete_post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'Wrong confirmation')$q$, '40001');
+-- Publish a second post referencing the same image; deleting the hidden first
+-- post must not remove the shared image or the other post's public access.
+select public.mybrain_save_draft('dddddddd-dddd-4ddd-8ddd-dddddddddddd',0,'Shared image','[{"type":"image","props":{"url":"/media/cccccccc-cccc-4ccc-8ccc-cccccccccccc"}}]');
+select public.mybrain_publish('dddddddd-dddd-4ddd-8ddd-dddddddddddd',1,'publish');
+select pg_temp.expect_error($q$select public.mybrain_delete_post('dddddddd-dddd-4ddd-8ddd-dddddddddddd',2,'Shared image')$q$, '23514');
+select public.mybrain_delete_post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'With image');
+select pg_temp.assert_true((select count(*)=0 from public.mybrain_drafts where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'draft content removed');
+select pg_temp.assert_true((select state='hidden' and title is null and document is null and published_at is not null from public.mybrain_publications where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'content-free publication and publication timestamp retained');
+select pg_temp.expect_error($q$select public.mybrain_save_draft('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',0,'Retry creation','[{"type":"paragraph"}]')$q$, '40001');
+select pg_temp.expect_error($q$select public.mybrain_save_draft('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'Stale tab','[{"type":"paragraph"}]')$q$, '40001');
+select pg_temp.expect_error($q$select public.mybrain_publish('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'publish')$q$, 'P0002');
+select pg_temp.expect_error($q$select public.mybrain_delete_post('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',6,'With image')$q$, 'P0002');
+-- A never-published draft still reserves its identity on deletion.
+select public.mybrain_save_draft('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',0,'Private only','[{"type":"paragraph"}]');
+select public.mybrain_delete_post('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',1,'Private only');
+select pg_temp.expect_error($q$select public.mybrain_save_draft('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',0,'Retry','[{"type":"paragraph"}]')$q$, '40001');
+-- A deleted original keeps the suppression row required by the archival feed.
+select public.mybrain_publish('b1710000-0000-4000-8000-000000000001',0,'hide');
+select public.mybrain_delete_post('b1710000-0000-4000-8000-000000000001',1,'Protected: my brain is a goldmine.');
+reset role;
+select pg_temp.assert_true((select revision=7 and deleted_by='11111111-1111-4111-8111-111111111111' and deleted_at is not null from mybrain_private.deleted_posts where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'private content-free audit retained');
+select pg_temp.assert_true((select count(*)=0 from public.mybrain_publication_media where post_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'deleted references removed');
+select pg_temp.assert_true((select count(*)=1 from public.mybrain_publication_media where post_id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'), 'other references untouched');
+select pg_temp.assert_true((select count(*)=1 from public.mybrain_media where state='ready'), 'media reservations and checksums retained');
+set role anon;
+select pg_temp.assert_true((select count(*)=1 from public.mybrain_public_media('cccccccc-cccc-4ccc-8ccc-cccccccccccc')), 'shared image remains publicly referenced');
+select pg_temp.assert_true((select state='hidden' and legacy_key='goldmine' and title is null and document is null from public.mybrain_publications where id='b1710000-0000-4000-8000-000000000001'), 'legacy identity remains hidden');
+reset role;
+
 delete from public.mybrain_editors;
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
 select pg_temp.expect_error($q$select public.mybrain_publish('b1710000-0000-4000-8000-000000000001',0,'hide')$q$, '42501');
+select pg_temp.expect_error($q$select public.mybrain_delete_post('dddddddd-dddd-4ddd-8ddd-dddddddddddd',2,'Shared image')$q$, '42501');
 reset role;

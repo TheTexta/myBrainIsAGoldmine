@@ -1,7 +1,6 @@
 import { legacyEntries, type LegacyEntry } from '../content/legacy';
 import { renderDocument } from './documents';
-import { allRows, HttpError, InventoryError, publicConfig, supabase } from './server';
-import { feedCopy } from './feed-copy';
+import { allRows, InventoryError, publicConfig, supabase } from './server';
 
 interface Publication {
     id: string; legacy_key: string | null; group_index: number | null; position: number;
@@ -9,7 +8,6 @@ interface Publication {
 }
 export interface FeedEntry { id: string; title: string; html: string; legacy: boolean; }
 export interface Feed { groups: FeedEntry[][]; stale: boolean; }
-export const PUBLIC_COPY_MAX_AGE = 5 * 60 * 1000;
 
 export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     const byId = new Map(publications.map((post) => [post.id, post]));
@@ -35,20 +33,15 @@ export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     return [...groups.values()];
 }
 
-export function createFeedLoader(read: () => Promise<Publication[]>, now = Date.now) {
-    let snapshot: { signature: string; groups: FeedEntry[][]; copy: FeedEntry[][]; checkedAt: number } | undefined;
+export function createFeedLoader(read: () => Promise<Publication[]>) {
+    let snapshot: { signature: string; groups: FeedEntry[][] } | undefined;
     let pending: Promise<Feed> | undefined;
     const refresh = async (): Promise<Feed> => {
-        const checkedAt = now();
         let data: Publication[];
         try { data = await read(); }
         catch (error) {
-            // Only a successful anonymous public projection can seed this copy.
-            // Never extend its age on failure or use it for authorization errors.
-            const age = snapshot ? now() - snapshot.checkedAt : Infinity;
-            if (error instanceof HttpError && !(error instanceof InventoryError) && error.status === 503 && snapshot && age >= 0 && age < PUBLIC_COPY_MAX_AGE) {
-                return { groups: snapshot.copy, stale: true };
-            }
+            // A different process may have deleted an entry since our last read.
+            // Even text-only outage fallback could resurrect its removed words.
             snapshot = undefined;
             throw error;
         }
@@ -62,8 +55,8 @@ export function createFeedLoader(read: () => Promise<Publication[]>, now = Date.
             // or publish takes effect on the next read, without a media TTL.
             if (signature !== snapshot?.signature) {
                 const groups = assembleFeed(data);
-                snapshot = { signature, groups, checkedAt, copy: groups.map((group) => group.map((entry) => ({ ...entry, html: feedCopy(entry.html) }))) };
-            } else snapshot.checkedAt = checkedAt;
+                snapshot = { signature, groups };
+            }
             return { groups: snapshot.groups, stale: false };
         } catch (error) { snapshot = undefined; throw error; }
     };
