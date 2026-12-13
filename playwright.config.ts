@@ -13,7 +13,7 @@ export default defineConfig({
     webServer: [
         { command: 'node tests/support/services.mjs', url: 'http://127.0.0.1:54329/health', reuseExistingServer: false },
         { command: 'npm run build && node dist/server/entry.mjs', url: 'http://127.0.0.1:4323', reuseExistingServer: false,
-            env: { HOST: '127.0.0.1', PORT: '4323', PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54329',
+            env: { MYBRAIN_TEST_BUILD: '1', HOST: '127.0.0.1', PORT: '4323', PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54329',
                 PUBLIC_SUPABASE_ANON_KEY: 'test-anon-key', SUPABASE_SERVICE_ROLE_KEY: 'test-service-role',
                 R2_ENDPOINT: 'http://127.0.0.1:54329/r2', R2_BUCKET: 'mybrain-test',
                 R2_ACCESS_KEY_ID: 'test-access-key', R2_SECRET_ACCESS_KEY: 'test-secret-not-a-credential' },

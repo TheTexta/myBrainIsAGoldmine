@@ -4,7 +4,7 @@ import { Image } from 'astro:assets';
 
 <button type="button" class="cat-toggle" aria-label="Show Pinterest link" aria-expanded="false" aria-controls="cat-button" data-ui>
     <Image id="cat" class="cat" src="/Mal the Cat Normal.gif" width={150} height={229}
-        loading="eager" alt="" data-original-src="Mal the Cat Normal.gif" />
+        loading="lazy" decoding="async" alt="" data-original-src="Mal the Cat Normal.gif" />
 </button>
 <a id="cat-button" class="cat-link" href="https://ca.pinterest.com/mallorywebberr/">PINTEREST</a>
 

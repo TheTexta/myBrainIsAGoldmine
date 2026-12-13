@@ -44,7 +44,12 @@ for (const [path, baseline] of Object.entries(legacy.pages)) {
         const snapshot = await page.evaluate(() => ({
             title: document.title,
             images: [...document.images].filter((el) => !el.closest('#post-image-viewer, [data-floating-images]')).map((el) => [el.getAttribute('data-original-src') ?? el.getAttribute('src'), el.getAttribute('id')]),
-            embeds: [...document.querySelectorAll('iframe')].map((el) => [...el.attributes].filter((a) => a.name !== 'title').map((a) => [a.name, a.value]).sort()),
+            // Deferral is presentation-only. Compare every archival player
+            // attribute after restoring its inert URL, ignoring accessibility state.
+            embeds: [...document.querySelectorAll('iframe')].map((el) => [
+                ...[...el.attributes].filter((a) => !['title', 'data-embed-src', 'aria-hidden', 'tabindex'].includes(a.name)).map((a) => [a.name, a.value]),
+                ...(el.hasAttribute('data-embed-src') ? [['src', el.getAttribute('data-embed-src')!]] : []),
+            ].sort()),
             contentSections: document.querySelectorAll('.content').length,
         }));
         expect(snapshot.title).toBe(baseline.title);
@@ -141,8 +146,26 @@ test('retains the mirror animation', async ({ page }) => {
     expect(frames.size).toBeGreaterThan(1);
 });
 
-test('does not resurrect original content during a configured database outage', async ({ request }) => {
+test('outage copy never resurrects a known withdrawn entry or its media', async ({ request }) => {
+    const signed = await request.post('http://127.0.0.1:54329/auth/v1/token', { data: { email: 'editor@local.test' } });
+    const { access_token } = await signed.json();
+    const headers = { Authorization: `Bearer ${access_token}`, Origin: 'http://127.0.0.1:4323' };
+    const hidden = await request.post('/api/admin/publish', { headers, data: { id: 'b1710000-0000-4000-8000-000000000001', revision: 0, action: 'hide' } });
+    expect(hidden.status()).toBe(200);
+    expect((await request.get('/')).status()).toBe(200); // Seed only the current anonymous projection.
     await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: true } });
-    const response = await request.get('/'); expect(response.status()).toBe(503);
-    expect(await response.text()).not.toContain('Protected: my brain is a goldmine.');
+    const response = await request.get('/');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    const html = await response.text();
+    expect(html).toContain('Showing a recent text-only copy');
+    expect(html).not.toContain('Protected: my brain is a goldmine.');
+    const media: string[] = [];
+    const visit = (node: DefaultTreeAdapterMap['node'], inPost = false) => {
+        const post = inPost || ('tagName' in node && node.attrs.some((attr) => attr.name === 'data-post-id'));
+        if (post && 'tagName' in node && ['img', 'iframe', 'video', 'audio'].includes(node.tagName)) media.push(node.tagName);
+        if ('childNodes' in node) node.childNodes.forEach((child) => visit(child, post));
+    };
+    visit(parse(html));
+    expect(media).toEqual([]);
 });

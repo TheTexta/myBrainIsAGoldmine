@@ -35,10 +35,14 @@ Run commands from the repository root after `npm ci`.
 
 | Command | Scope and extra requirements |
 | --- | --- |
+| `npm run doctor` | Read-only local Node version and direct installed-dependency/lockfile metadata; no environment files, network, installs or writes. |
+| `npm run verify` | Checks + unit tests + isolated offline Node build; no backend/production configuration. |
+| `npm run verify -- --fast` | Checks + unit tests only, without a build. |
+| `npm run build:offline` | Only the isolated, network-blocked Node build in `.verify/dist/`. |
 | `npm run check` | Astro/TypeScript checks. |
 | `npm run test:unit` | Vitest unit tests. |
 | `npm run test:images:dev` | Isolated development image-audit regression; public Supabase configuration is cleared. |
-| `npm run test:e2e` | Desktop/mobile browser coverage; install Playwright Chromium first. |
+| `npm run test:e2e` | Desktop/mobile browser coverage with the test build's image cache under `.verify/test-cache`; install Playwright Chromium first. |
 | `npm run test:graphics` | Focused Chromium/WebKit graphics coverage. |
 | `npm run test:db` | Disposable PostgreSQL 17 authorization suite; requires local Docker. |
 | `npm run test:visual` | Archival and reviewed full-page comparisons; requires Chromium, Git history, `tar`, Python 3, and public font/image access. |
@@ -63,6 +67,16 @@ fixture uses port 4323, builds no app, starts no service doubles, and blocks
 non-local browser requests.
 
 ### Isolation and build output
+
+- `verify` / `build:offline` disable `.env` loading and strip backend/Vercel
+  configuration from child environments. The offline build blocks outbound socket
+  connections (including fetch/S3), disables telemetry, and writes build/cache
+  output under ignored `.verify/`, not the ordinary `dist/` or `.vercel/` output.
+  This is an unconfigured smoke build, **not release or live-service acceptance**.
+  It uses installed dependencies without installing or downloading anything.
+  Verification's native unit-test config loader and disabled test cache avoid
+  writes through a shared `node_modules` symlink. It still needs local build disk
+  space; use `--fast` when storage is constrained.
 
 - `test:e2e` and `test:graphics` start localhost Supabase/R2 protocol doubles on
   port 54329 and a fixture-configured app on port 4323. They do not establish real
@@ -109,8 +123,14 @@ repository ruleset needs separate approval.
 - `src/pages/` — public pages, editor shell, authenticated APIs, and media routes.
 - `src/content/legacy.html` / `legacy.ts` — archival markup, stable entry IDs, and
   grouping boundaries. The HTML only repairs a broken closing heading and moves
-  the VideoPress helper script to the page.
+  off the eager VideoPress helper script; public player deferral is render-only.
 - `src/lib/documents.ts` — bounded JSON validation and escaped public rendering.
+- `src/lib/deferred-embeds.ts` / `deferred-embeds-client.ts` — public-only inert
+  Spotify/VideoPress presentation and small observer/keyboard activation code.
+- `src/lib/feed.ts` / `feed-copy.ts` — live anonymous publication reads, in-flight
+  coalescing/render reuse, and attribute-free, media-free five-minute outage copy.
+  The process-local cache is cold after restart and isolated by public backend
+  configuration. It never reads editor drafts or caches media authorization.
 - `src/components/admin/` / `src/lib/selected-draft.ts` — isolated editor UI,
   draft revisions, acknowledgements, and publication sequencing; documents stay
   outside React render snapshots.

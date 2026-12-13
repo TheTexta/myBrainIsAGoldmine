@@ -7,10 +7,12 @@ import { loadEnv } from 'vite';
 import { copyFile } from 'node:fs/promises';
 import { wordpressHost } from './src/lib/images/settings.ts';
 
-const trustedOrigins = [loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), 'SITE_URL').SITE_URL,
+const offline = process.env.MYBRAIN_OFFLINE_BUILD === '1';
+const onVercel = !offline && process.env.VERCEL === '1';
+const trustedOrigins = (offline ? [] : [loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), 'SITE_URL').SITE_URL,
   process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
   process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
-].filter(Boolean).map((value) => new URL(value));
+]).filter(Boolean).map((value) => new URL(value));
 
 // The Vercel adapter forces directory output. Copy exact file aliases into the
 // generated client tree before its final static-copy hook, preserving old URLs.
@@ -31,9 +33,11 @@ function legacyHtmlAliases() {
 
 export default defineConfig({
   output: 'static',
-  adapter: process.env.VERCEL === '1' ? vercel() : node({ mode: 'standalone' }),
-  integrations: [react(), ...(process.env.VERCEL === '1' ? [legacyHtmlAliases()] : [])],
-  vite: { plugins: [tailwindcss()] },
+  ...(offline ? { outDir: './.verify/dist', cacheDir: './.verify/cache' }
+    : process.env.MYBRAIN_TEST_BUILD === '1' ? { cacheDir: './.verify/test-cache' } : {}),
+  adapter: onVercel ? vercel() : node({ mode: 'standalone' }),
+  integrations: [react(), ...(onVercel ? [legacyHtmlAliases()] : [])],
+  vite: { plugins: [tailwindcss()], ...(offline ? { envDir: false, cacheDir: './.verify/vite' } : {}) },
   image: {
     remotePatterns: [
       { protocol: 'https', hostname: wordpressHost, pathname: '/wp-content/uploads/**' },

@@ -3,7 +3,7 @@ import { embedUrl, parseDocument, renderDocument, safeUrl } from '../../src/lib/
 import { assembleFeed } from '../../src/lib/feed';
 import { legacyEntries } from '../../src/content/legacy';
 import { imageType } from '../../src/lib/media-server';
-import { allRows, HttpError, readJson, requireEditor } from '../../src/lib/server';
+import { allRows, HttpError, InventoryError, readJson, requireEditor } from '../../src/lib/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] });
@@ -84,6 +84,23 @@ describe('request boundaries', () => {
         const client = { from: () => query } as unknown as SupabaseClient;
         expect(await allRows(client, 'mybrain_drafts', 'id')).toEqual(rows);
         expect(offsets).toEqual([0,2,4]);
+    });
+    it('passes a feed-only abort signal through to every inventory page', async () => {
+        const signals: AbortSignal[] = [];
+        const signal = new AbortController().signal;
+        const query = { select: () => query, order: () => query, abortSignal: (value: AbortSignal) => { signals.push(value); return query; },
+            range: async (offset: number) => ({ data: [{ id: offset }], count: 2, error: null }) };
+        const client = { from: () => query } as unknown as SupabaseClient;
+        expect(await allRows(client, 'mybrain_publications', 'id', ['id'], signal)).toHaveLength(2);
+        expect(signals).toEqual([signal, signal]);
+    });
+    it('distinguishes inventory corruption and denied reads from temporary outages', async () => {
+        for (const status of [401, 403]) {
+            const query = { select: () => query, order: () => query, range: async () => ({ data: null, status, error: { code: 'PGRST301' } }) };
+            await expect(allRows({ from: () => query } as unknown as SupabaseClient, 'mybrain_publications', 'id')).rejects.toMatchObject({ status });
+        }
+        const query = { select: () => query, order: () => query, range: async () => ({ data: [], count: 2, error: null }) };
+        await expect(allRows({ from: () => query } as unknown as SupabaseClient, 'mybrain_publications', 'id')).rejects.toBeInstanceOf(InventoryError);
     });
     it('rejects missing bearer authorization before any remote request', async () => {
         await expect(requireEditor(new Request('https://example.test/api/admin/posts'))).rejects.toMatchObject({ status: 401 });

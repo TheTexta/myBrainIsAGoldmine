@@ -1,12 +1,15 @@
 import { legacyEntries, type LegacyEntry } from '../content/legacy';
 import { renderDocument } from './documents';
-import { allRows, HttpError, publicConfig, supabase } from './server';
+import { allRows, HttpError, InventoryError, publicConfig, supabase } from './server';
+import { feedCopy } from './feed-copy';
 
 interface Publication {
     id: string; legacy_key: string | null; group_index: number | null; position: number;
     state: 'legacy' | 'published' | 'hidden'; title: string | null; document: unknown;
 }
 export interface FeedEntry { id: string; title: string; html: string; legacy: boolean; }
+export interface Feed { groups: FeedEntry[][]; stale: boolean; }
+export const PUBLIC_COPY_MAX_AGE = 5 * 60 * 1000;
 
 export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     const byId = new Map(publications.map((post) => [post.id, post]));
@@ -32,12 +35,53 @@ export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     return [...groups.values()];
 }
 
-export async function loadFeed(): Promise<FeedEntry[][]> {
-    if (!publicConfig()) return assembleFeed();
-    const data = await allRows<Publication>(supabase(), 'mybrain_publications', '*', ['position', 'id']);
-    if (!legacyEntries.every((entry) => data.some((row) => row.id === entry.id && row.legacy_key === entry.key))) {
-        throw new HttpError(503, 'The publication inventory is incomplete.');
-    }
-    // When configured, errors must not resurrect unpublished original content.
-    return assembleFeed(data);
+export function createFeedLoader(read: () => Promise<Publication[]>, now = Date.now) {
+    let snapshot: { signature: string; groups: FeedEntry[][]; copy: FeedEntry[][]; checkedAt: number } | undefined;
+    let pending: Promise<Feed> | undefined;
+    const refresh = async (): Promise<Feed> => {
+        const checkedAt = now();
+        let data: Publication[];
+        try { data = await read(); }
+        catch (error) {
+            // Only a successful anonymous public projection can seed this copy.
+            // Never extend its age on failure or use it for authorization errors.
+            const age = snapshot ? now() - snapshot.checkedAt : Infinity;
+            if (error instanceof HttpError && !(error instanceof InventoryError) && error.status === 503 && snapshot && age >= 0 && age < PUBLIC_COPY_MAX_AGE) {
+                return { groups: snapshot.copy, stale: true };
+            }
+            snapshot = undefined;
+            throw error;
+        }
+        if (!legacyEntries.every((entry) => data.some((row) => row.id === entry.id && row.legacy_key === entry.key))) {
+            snapshot = undefined;
+            throw new InventoryError();
+        }
+        const signature = JSON.stringify(data);
+        try {
+            // Reuse rendered documents only AFTER a live inventory read. A hide
+            // or publish takes effect on the next read, without a media TTL.
+            if (signature !== snapshot?.signature) {
+                const groups = assembleFeed(data);
+                snapshot = { signature, groups, checkedAt, copy: groups.map((group) => group.map((entry) => ({ ...entry, html: feedCopy(entry.html) }))) };
+            } else snapshot.checkedAt = checkedAt;
+            return { groups: snapshot.groups, stale: false };
+        } catch (error) { snapshot = undefined; throw error; }
+    };
+    return async () => {
+        // Coalesce simultaneous public reads, not subsequent authorization checks.
+        pending ??= refresh().finally(() => { pending = undefined; });
+        // Each response may add origin-specific responsive image markup. Never
+        // share mutable response arrays, even between coalesced callers.
+        const feed = await pending;
+        return { groups: structuredClone(feed.groups), stale: feed.stale };
+    };
+}
+
+let configured: { scope: string; load: ReturnType<typeof createFeedLoader> } | undefined;
+export async function loadFeed(): Promise<Feed> {
+    const config = publicConfig();
+    if (!config) { configured = undefined; return { groups: assembleFeed(), stale: false }; }
+    const scope = JSON.stringify(config);
+    if (configured?.scope !== scope) configured = { scope, load: createFeedLoader(() => allRows<Publication>(supabase(), 'mybrain_publications', '*', ['position', 'id'], AbortSignal.timeout(3000))) };
+    return configured.load();
 }

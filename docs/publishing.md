@@ -171,9 +171,15 @@ existing names. After separate approval, a database administrator grants a known
 existing Supabase user membership in `mybrain_editors`. Never put user IDs or
 credentials into seed files or browser configuration.
 
-Once configured, a failed/incomplete publication read returns HTTP 503 rather
-than restoring original text that might have been unpublished. Removing all CMS
-configuration restores the archived original site; **that is not a safe rollback
+Once configured, cold/expired outage reads and incomplete/invalid inventories
+return HTTP 503 rather than restoring archival entries. A warm process may serve
+only its last successfully read **anonymous public text**, stripped of all media,
+links and attributes, for strictly less than **five minutes** during an outage.
+Failures never extend that deadline. Live inventory is checked on subsequent
+requests; an observed withdrawal immediately replaces this copy. Drafts, private
+previews and media authorization are never cached by this mechanism. Feed HTTP
+responses remain `no-store`; no blanket stale response policy is applied.
+Removing all CMS configuration restores the archived original site; **that is not a safe rollback
 after editorial removals**. Roll back code with compatible database/R2 state, and
 retain private/public snapshots before a production switch.
 

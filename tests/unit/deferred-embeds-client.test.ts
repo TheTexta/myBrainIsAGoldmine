@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountDeferredEmbeds } from '../../src/lib/deferred-embeds-client';
+
+afterEach(() => vi.unstubAllGlobals());
+function fixture() {
+    const frame = { dataset: { embedSrc: 'https://open.spotify.com/embed/track/abc' } as Record<string, string>, src: '', removeAttribute: vi.fn(), focus: vi.fn() };
+    const placeholder = { hidden: false, contains: vi.fn(() => false) };
+    let activate!: () => void;
+    const button = { hidden: true, addEventListener: vi.fn((_name, listener) => { activate = listener; }), removeEventListener: vi.fn() };
+    const wrapper = { querySelector: (selector: string) => selector.startsWith('iframe') ? frame.dataset.embedSrc ? frame : null : selector === '[data-load-embed]' ? button : placeholder };
+    const root = { querySelectorAll: () => [wrapper] } as unknown as ParentNode;
+    vi.stubGlobal('document', { activeElement: null });
+    return { root, frame, placeholder, button, wrapper, activate: () => activate() };
+}
+describe('deferred player activation', () => {
+    it('sets no iframe source until near the viewport, activates once and cleans up', () => {
+        const view = fixture();
+        let notify!: IntersectionObserverCallback;
+        const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+        let options: IntersectionObserverInit | undefined;
+        vi.stubGlobal('IntersectionObserver', class {
+            constructor(callback: IntersectionObserverCallback, init: IntersectionObserverInit) { notify = callback; options = init; return observer; }
+        });
+        const dispose = mountDeferredEmbeds(view.root);
+        expect(view.frame.src).toBe('');
+        expect(view.button.hidden).toBe(false);
+        expect(options?.rootMargin).toBe('300px 0px');
+        const event = (isIntersecting: boolean) => notify([{ target: view.wrapper, isIntersecting }] as unknown as IntersectionObserverEntry[], observer as unknown as IntersectionObserver);
+        event(false);
+        expect(view.frame.src).toBe('');
+        event(true);
+        expect(view.frame.src).toBe('https://open.spotify.com/embed/track/abc');
+        expect(view.placeholder.hidden).toBe(true);
+        expect(view.frame.removeAttribute).toHaveBeenCalledWith('aria-hidden');
+        expect(view.frame.focus).not.toHaveBeenCalled();
+        event(true);
+        expect(observer.unobserve).toHaveBeenCalledTimes(1);
+        dispose();
+        expect(observer.disconnect).toHaveBeenCalledTimes(1);
+        expect(view.button.removeEventListener).toHaveBeenCalledWith('click', expect.any(Function));
+    });
+    it('supports explicit activation and focus without IntersectionObserver', () => {
+        vi.stubGlobal('IntersectionObserver', undefined);
+        const view = fixture();
+        mountDeferredEmbeds(view.root);
+        expect(view.frame.src).toBe('');
+        view.activate();
+        expect(view.frame.src).toContain('spotify.com/embed');
+        expect(view.frame.focus).toHaveBeenCalledTimes(1);
+    });
+});

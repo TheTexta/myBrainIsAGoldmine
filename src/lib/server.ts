@@ -5,6 +5,9 @@ import { DocumentValidationError } from './documents';
 export class HttpError extends Error {
     constructor(public status: number, message: string) { super(message); }
 }
+export class InventoryError extends HttpError {
+    constructor() { super(503, 'The entry inventory is incomplete. Try again.'); }
+}
 
 export function publicConfig() {
     const url = import.meta.env.PUBLIC_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL;
@@ -67,16 +70,18 @@ export function databaseError(error: { code?: string } | null) {
     throw new HttpError(503, 'The publishing service could not complete that action. Your open draft is unchanged.');
 }
 
-export async function allRows<T>(client: SupabaseClient, table: 'mybrain_drafts' | 'mybrain_publications', columns: string, orders = ['id']): Promise<T[]> {
+export async function allRows<T>(client: SupabaseClient, table: 'mybrain_drafts' | 'mybrain_publications', columns: string, orders = ['id'], signal?: AbortSignal): Promise<T[]> {
     const rows: T[] = [];
     for (let offset = 0; ;) {
         let query = client.from(table).select(columns, { count: 'exact' });
+        if (signal) query = query.abortSignal(signal);
         for (const column of orders) query = query.order(column);
         const page = await query.range(offset, offset + 499);
+        if (page.status === 401 || page.status === 403) throw new HttpError(page.status, 'Access to the entry inventory was denied.');
         databaseError(page.error);
         const batch = page.data as unknown as T[];
         if (!batch.length) {
-            if (page.count !== null && offset < page.count) throw new HttpError(503, 'The entry inventory is incomplete. Try again.');
+            if (page.count !== null && offset < page.count) throw new InventoryError();
             break;
         }
         rows.push(...batch);

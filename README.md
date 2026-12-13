@@ -43,9 +43,15 @@ HOST=127.0.0.1 PORT=4321 node dist/server/entry.mjs
 ## Development
 
 ```sh
-npm run check
-npm run test:unit
+npm run doctor
+npm run verify
 ```
+
+`doctor` reads only the local Node/dependency metadata. `verify` runs checks,
+unit tests, then a backend-disabled, network-blocked Node build in `.verify/dist/`,
+without loading `.env` files or replacing `dist/`. Use `npm run verify -- --fast`
+for checks/unit tests only, or `npm run build:offline` for just that isolated build.
+No command installs dependencies, deploys, or checks production.
 
 Browser/database requirements, test isolation, build restoration, and Vercel
 adapter behavior are in the [development guide](docs/development.md).
@@ -56,6 +62,13 @@ checks that run on pull requests and pushes to `main`.
 
 - The feed is server-rendered; publishing needs no rebuild. Artwork and gallery
   pages are prerendered. React/BlockNote loads only in the editor.
+- Spotify/VideoPress players are inert until within 300px of the viewport or
+  explicitly loaded; keyboard controls and no-JavaScript provider links remain.
+- Feed reads share in-flight work and reuse unchanged rendered public documents,
+  but still check live publication state. During an outage only a previously
+  public **text-only** copy may survive, for strictly less than **five minutes**
+  since its last successful read. Cold/expired/invalid reads fail closed; no
+  stale media, links, signed URLs, drafts, or blanket HTTP stale cache is added.
 - BlockNote JSON, private drafts, and public projections stay separate; server
   checks and site-specific database membership guard editorial actions.
 - Originals and archival markup are retained. Astro optimizes public stills;

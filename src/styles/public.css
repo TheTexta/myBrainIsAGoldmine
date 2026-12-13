@@ -98,7 +98,15 @@
     .img-stack { @apply absolute mix-blend-screen; transform: translateY(-100%); left: round(nearest, 5%, var(--spacing)); }
     .has-text-align-center { @apply text-center; }
     .embed-spotify { @apply m-4; }
-    .content iframe[src^="https://videopress.com/"] { @apply box-border border-4 border-solid; height: 316px; }
+    .content iframe:is([src^="https://videopress.com/"],[data-embed-src^="https://videopress.com/"]) { @apply box-border border-4 border-solid; height: 316px; }
+    .deferred-embed { @apply relative block; }
+    .deferred-embed iframe { @apply block; }
+    .deferred-embed iframe[data-embed-src] { visibility: hidden; }
+    .embed-placeholder { @apply absolute inset-0 flex flex-col items-center justify-center gap-4 p-4 text-center; }
+    .embed-placeholder[hidden], .embed-placeholder button[hidden] { display: none; }
+    .embed-placeholder button { @apply min-h-11 cursor-pointer border-4 border-solid bg-black px-4 py-2 text-white; font: inherit; }
+    .embed-placeholder button:focus-visible, .embed-placeholder a:focus-visible { @apply outline-4 outline-offset-4 outline-black; }
+    .feed-notice { @apply mx-4 text-center text-white; }
     .content .prose-link { @apply m-0 inline w-auto border-0 text-inherit underline; font: inherit; }
     .content .prose-link:hover { background-image: none; text-decoration-thickness: 2px; }
     .footer-link { @apply m-0 inline w-auto border-0; font-size: 1rem; color: rgb(240, 240, 240); mix-blend-mode: color-dodge; }

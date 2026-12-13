@@ -18,6 +18,11 @@ export async function responsiveImages(html: string, origin: string, postId?: st
     const optimize = async (image: Element, gallery: boolean) => {
         const src = image.attrs.find((attr) => attr.name === 'src')?.value;
         if (!src) return;
+        // GIFs and unknown/original-only images bypass optimization, not lazy
+        // delivery. In particular uploaded GIFs must not transfer far offscreen.
+        for (const [name, value] of [['loading', 'lazy'], ['decoding', 'async']]) {
+            if (!image.attrs.some((attr) => attr.name === name)) image.attrs.push({ name, value });
+        }
         let local: ImageMetadata | undefined;
         try { local = localImages.get(decodeURIComponent(src.replace(/^\//, ''))); }
         catch { return; }

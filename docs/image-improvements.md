@@ -33,7 +33,10 @@ This is local source work, not a deployment or proof of production acceptance.
   Native remote authorization permits the existing HTTPS WordPress upload path.
   This is not a WordPress source/storage migration.
 - GIFs remain original, including glitter, fog, cat states, and uploaded GIFs.
-  No animation is flattened into a still image.
+  No animation is flattened into a still image. The cat and original-only feed
+  images (including uploaded GIFs) use native lazy loading/async decoding instead
+  of eagerly transferring offscreen originals. Floating GIFs retain their
+  existing still-source/visibility/reduced-motion lifecycle.
 - The cat toggle uses Astro `Image` with a public GIF URL and explicit intrinsic
   dimensions. This is a passthrough component, not a GIF transformation. Its
   script updates the height for each original state (150×229 / 150×329). All
@@ -90,6 +93,32 @@ parallel. Their latency still depends on the media service; a stalled native
 probe can delay rendering until the platform/network timeout. No custom probe
 cache or timeout wrapper was added. For a much larger catalogue, separately
 review storing intrinsic dimensions rather than replacing the native pipeline.
+
+### Deferred players and outage copy
+
+Public Spotify/VideoPress frames retain their dimensions, names and permissions
+but have no active `src` in delivered HTML. A small observer activates them within
+300px of the viewport, or a reader can explicitly load a player with the keyboard
+or pointer. Without JavaScript/observer support, a named direct-provider link
+remains available; no global VideoPress helper script is downloaded. Original
+archival markup, BlockNote documents/import, and authenticated private previews
+are unchanged.
+
+Public feed responses remain `no-store`. Live publication inventory is checked
+on every subsequent request with a three-second total read deadline; only
+concurrent reads and unchanged document rendering are shared. A successful
+anonymous read also seeds a separate attribute-free text/formatting snapshot.
+Only during a service outage may that
+snapshot render, for less than five minutes since the last successful read.
+No images, players, media/download links, CSS URLs, signed capabilities or
+private preview content enter the outage response. Cold, expired, incomplete,
+invalid-document and authorization-error cases fail closed. A successfully
+observed withdrawal immediately replaces the cached public copy.
+
+This adds **no media cache or stale-if-error header**. `/media/<uuid>` and private
+preview/editor APIs keep their existing live authorization/no-store behavior.
+Previously cached native image derivatives remain subject to the pre-existing
+owner-approved caching boundary above; this is not a derivative purge mechanism.
 
 ## Verification
 
