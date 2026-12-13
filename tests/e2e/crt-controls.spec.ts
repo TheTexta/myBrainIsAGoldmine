@@ -119,8 +119,8 @@ test('preserves legacy artwork and admin styling and works when the font cannot 
     page.on('request', (request) => { if (request.url().includes('/fonts/tdatext/')) adminFontRequested = true; });
     await page.goto('/admin');
     const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
-    await expect(signIn).toHaveCSS('font-family', /system-ui/);
-    await expect(signIn).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(signIn).toHaveCSS('font-family', /CMS Text/);
+    await expect(signIn).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     expect(adminFontRequested).toBe(false);
     await page.goto('/gallery?crt=off');
     expect(await page.evaluate(async () => {

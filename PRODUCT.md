@@ -14,7 +14,8 @@ drafts, upload images, preview, and publish through BlockNote in the browser.
 
 ## Stack
 
-Astro and Tailwind v4, with a browser-only React/BlockNote editor. Supabase provides shared
+Astro and Tailwind v4, with a browser-only React/BlockNote editor in Dexter’s
+shared CMS workspace. Supabase provides shared
 identity and site-isolated database permissions. New image originals use private
 R2 storage. Production activation is a separate approval gate.
 
@@ -27,7 +28,8 @@ R2 storage. Production activation is a separate approval gate.
 - Draft content and draft-only uploads must not be available anonymously.
 - Public visitors must not download editor dependencies.
 - Existing URLs, artwork, animation, and the public site's visual identity are retained.
-- Site-owned layout, artwork offsets, and borders use a 4px scale. BlockNote and
+- Public layout, artwork offsets, and borders use a 4px scale. The admin uses
+  the shared workspace's controls, typography and appearance. BlockNote and
   Mantine retain their supplied styling; do not manually override their CSS hooks.
 - Public still images use native Astro responsive optimization, including
   published R2 images. The owner accepts native cached copies outliving unpublish;

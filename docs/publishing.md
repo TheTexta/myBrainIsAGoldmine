@@ -18,7 +18,7 @@
    new original-route reads of its exclusive media. Saved drafts and original
     objects remain. Previously optimized copies may remain natively cached.
 6. For a saved unpublished draft or hidden entry, **Delete permanently** opens
-   the browser's accessible confirmation naming the entry and explaining that
+   the shared review dialog naming the entry and explaining that
    draft content/history cannot be recovered. Cancel changes nothing. Save or
    discard unsaved edits first; live/original entries must be unpublished first.
    Confirmation removes the working draft, closes its editor/preview and removes

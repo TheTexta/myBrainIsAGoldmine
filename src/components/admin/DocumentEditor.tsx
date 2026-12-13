@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
 import { createReactBlockSpec, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import { embedUrl } from '../../lib/documents';
 import { importLegacyDocument } from '../../lib/import-legacy-document';
+import { Action, Field } from '../../lib/shared-cms/react';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/mantine/style.css';
 
@@ -35,6 +36,22 @@ interface Props {
 
 export default function DocumentEditor({ initialContent, legacyHtml, disabled, onChange, uploadFile, resolveFileUrl, onError }: Props) {
     const [embed, setEmbed] = useState('');
+    const tools = useRef<HTMLDetailsElement>(null);
+    const [theme, setTheme] = useState<'light' | 'dark'>('light');
+    useEffect(() => {
+        const root = tools.current?.closest<HTMLElement>('.cms');
+        if (!root) return;
+        const system = window.matchMedia('(prefers-color-scheme: dark)');
+        const update = () => {
+            const choice = root.dataset.cmsTheme;
+            setTheme(choice === 'light' || choice === 'dark' ? choice : system.matches ? 'dark' : 'light');
+        };
+        const observer = new MutationObserver(update);
+        observer.observe(root, { attributeFilter: ['data-cms-theme'] });
+        system.addEventListener('change', update);
+        update();
+        return () => { observer.disconnect(); system.removeEventListener('change', update); };
+    }, []);
     const [importing, setImporting] = useState(Boolean(legacyHtml && !initialContent));
     const editor = useCreateBlockNote({ schema,
         initialContent: initialContent ? initialContent as typeof schema.PartialBlock[] : undefined,
@@ -58,11 +75,11 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
     }, [editor]);
 
     return <>
-        <details className="editor-tools">
+        <details className="editor-tools" ref={tools}>
         <summary>Images and embeds</summary>
         <p className="admin-copy">Describe each image in its caption.</p>
-        <label className="admin-label image-upload" htmlFor="image-upload">Upload image
-            <input className="admin-input" id="image-upload" type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={disabled || importing} onChange={async (event) => {
+        <Field label="Upload image">
+            <input id="image-upload" type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={disabled || importing} onChange={async (event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
                 if (!file) return;
@@ -72,7 +89,7 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
                     onChange(editor.document);
                 } catch (failure) { onError(failure instanceof Error ? failure.message : 'The upload failed. Try again.'); }
             }} />
-        </label>
+        </Field>
         <form className="embed-form" onSubmit={(event) => {
             event.preventDefault();
             const url = embedUrl(embed);
@@ -80,12 +97,13 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
             editor.insertBlocks([{ type: 'embed', props: { url } }], editor.getTextCursorPosition().block, 'after');
             setEmbed(''); onChange(editor.document); editor.focus();
         }}>
-            <label className="admin-label" htmlFor="embed-url">Music or video URL</label>
-            <div><input className="admin-input" id="embed-url" type="url" value={embed} disabled={disabled || importing} onChange={(event) => setEmbed(event.target.value)} placeholder="Spotify or VideoPress" />
-                <button className="admin-button" type="submit" disabled={disabled || importing || !embed}>Insert embed</button></div>
+            <Field label="Music or video URL"><input id="embed-url" type="url" value={embed} disabled={disabled || importing} onChange={(event) => setEmbed(event.target.value)} placeholder="Spotify or VideoPress" /></Field>
+            <Action type="submit" disabled={disabled || importing || !embed}>Insert embed</Action>
         </form>
         </details>
         {importing && <p className="admin-copy" role="status">Importing the original writing…</p>}
-        <BlockNoteView editor={editor} theme="light" editable={!importing && !disabled} onChange={() => onChange(editor.document)} />
+        <div className="writing-surface">
+            <BlockNoteView editor={editor} theme={theme} editable={!importing && !disabled} onChange={() => onChange(editor.document)} />
+        </div>
     </>;
 }

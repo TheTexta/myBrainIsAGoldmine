@@ -35,18 +35,17 @@ test('named permanent deletion can be cancelled and clears a confirmed private d
     await page.screenshot({ path: `.impeccable/review/admin-delete-${info.project.name}.png`, fullPage: true });
     let deletions = 0;
     page.on('request', (request) => { if (request.method() === 'DELETE') deletions++; });
-    page.once('dialog', async (dialog) => {
-        expect(dialog.type()).toBe('confirm');
-        expect(dialog.message()).toContain('Permanently delete “A private draft ❤”?');
-        expect(dialog.message()).toContain('cannot be undone');
-        expect(dialog.message()).toContain('Images and video are kept');
-        await dialog.dismiss();
-    });
     await remove.focus(); await remove.press('Enter');
+    const review = page.getByRole('dialog', { name: 'Permanently delete “A private draft ❤”?' });
+    await expect(review).toContainText('cannot be undone');
+    await expect(review).toContainText('Images and video are kept');
+    await expect(review.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(remove).toBeFocused();
     expect(deletions).toBe(0);
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(saved.title);
-    page.once('dialog', (dialog) => dialog.accept());
     await remove.press('Enter');
+    await review.getByRole('button', { name: 'Delete permanently' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Entry permanently deleted' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New entry', exact: true })).toBeFocused();
     await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
@@ -87,15 +86,15 @@ test('requires unpublishing a live original and retains its feed tombstone durin
     await page.getByRole('button', { name: /Protected: my brain is a goldmine/ }).click();
     await expect(page.getByRole('button', { name: 'Delete permanently', exact: true })).toHaveCount(0);
     expect((await request.get('/')).status()).toBe(200); // Warm the old public inventory.
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unpublish' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Unpublished. Your saved draft' })).toBeVisible();
     await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: true } });
     expect((await request.get('/')).status()).toBe(503); // Hide invalidates this process's copy.
     await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: false } });
     expect((await request.get('/')).status()).toBe(200); // Reseed so delete invalidation is independently checked.
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Entry permanently deleted' })).toBeVisible();
     await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: true } });
     const unavailable = await request.get('/');
@@ -118,8 +117,8 @@ test('a lost deletion response blocks stale saves/retry until reload reconciles 
         await route.fetch(); // Commit the synthetic deletion, then lose the response.
         await route.abort('failed');
     });
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click();
     await expect(page.getByRole('alert')).toContainText('Deletion could not be confirmed');
     for (const name of ['Save draft', 'Publish', 'Delete permanently']) await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
     expect(deletions).toBe(1);

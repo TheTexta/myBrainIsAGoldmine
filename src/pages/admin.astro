@@ -1,6 +1,7 @@
 ---
 import AdminApp from '../components/admin/AdminApp';
 import { publicConfig } from '../lib/server';
+import '../lib/shared-cms/workspace.css';
 import '../styles/admin.css';
 
 export const prerender = false;
@@ -19,8 +20,8 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     <link rel="icon" href="/assets/favicon/favicon-96x96.png" />
 </head>
 <body>
-    {config ? <AdminApp client:only="react" url={config.url} anonKey={config.key} /> : <main class="setup-notice">
-        <h1 class="admin-heading">Publishing setup required</h1><p class="admin-copy">Ask the site owner to finish setting up the editor.</p><a class="admin-link" href="/">Back to the site</a>
+    {config ? <AdminApp client:only="react" url={config.url} anonKey={config.key} /> : <main class="cms setup-notice">
+        <h1 class="cms-title">Publishing setup required</h1><p>Ask the site owner to finish setting up the editor.</p><a class="cms-link" href="/">Back to the site</a>
     </main>}
 </body>
 </html>

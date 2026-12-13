@@ -4,7 +4,7 @@ The authenticated `/admin` **Media** section inventories every row in this site'
 `mybrain_media` upload catalogue. It does not scan or delete bundled artwork,
 repository assets, external images, Spotify/VideoPress embeds, or unregistered
 bucket objects. It never treats “no current public reference” as proof of safety.
-An empty successful inventory explicitly says **No editor-managed uploads**.
+An empty successful inventory explicitly says **No images uploaded yet**.
 
 No production inventory was read for this implementation. The local protocol
 double starts with zero uploads and the isolated migration has no seeded uploads;
@@ -15,7 +15,10 @@ these are not evidence that production is empty.
 Each row includes UUID, MIME type, size, upload/publication/removal state, saved
 draft/publication uses, original/incoming keys, checksum, creation time and
 revision. Explicit image inspection uses a private short-lived read URL, never the
-public optimizer. Deleted rows remain visible as content-free storage audits.
+public optimizer. Search by entry title, image ID, object key or type. **Show
+previews** requests up to eight ready, active originals at a time through the
+same authenticated endpoint. Select a thumbnail to reach its inventory row.
+Deleted rows remain visible as content-free storage audits.
 
 **Remove permanently** appears only for an otherwise verified unused upload:
 
@@ -38,7 +41,7 @@ public optimizer. Deleted rows remain visible as content-free storage audits.
 - Keys and checksums are complete/canonical. Malformed/ambiguous saved reference
   information blocks cleanup rather than relying on an incomplete scan.
 
-A native accessible confirmation identifies the exact image UUID and explains
+The shared review dialog identifies the exact image UUID and explains
 irreversibility. The protected same-origin JSON DELETE also verifies the UUID
 confirmation and expected inventory revision. A site-checked RPC obtains the
 same reference lock as all draft/publication writers, rechecks eligibility and

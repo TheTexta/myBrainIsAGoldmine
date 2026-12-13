@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
 import { imageTypes, MAX_IMAGE_BYTES, mediaPath } from '../../lib/documents';
 import { createSelectedDraft, type Post } from '../../lib/selected-draft';
+import { Action, Field, Notice, Review, Transfer, Workspace } from '../../lib/shared-cms/react';
+import type { Stage } from '../../lib/shared-cms/core';
 import publicStyles from '../../styles/public.css?url';
 import MediaLibrary from './MediaLibrary';
 
@@ -13,11 +15,10 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     const [session, setSession] = useState<Session | null>(null);
     const [restoring, setRestoring] = useState(true);
     const [authorized, setAuthorized] = useState(false);
-    const [draft] = useState(() => createSelectedDraft(api));
-    const [{ posts, post, dirty, deletionUncertain }, setDraft] = useState(draft.snapshot);
-    function syncDraft() { setDraft(draft.snapshot); }
     const [busy, setBusy] = useState(false);
-    const [uploads, setUploads] = useState(0);
+    const [transfers, setTransfers] = useState<{ id: string; name: string; stage: Stage }[]>([]);
+    const uploads = transfers.length;
+    const [review, setReview] = useState<{ action: 'unpublish' | 'delete'; trigger: HTMLButtonElement } | null>(null);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [importOriginal, setImportOriginal] = useState(false);
@@ -29,7 +30,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     const acting = useRef(false);
     const focusSelected = useRef(false);
 
-    async function api(path: string, body?: unknown, method?: 'DELETE') {
+    const api = useCallback(async (path: string, body?: unknown, method?: 'DELETE') => {
         const { data } = await client.auth.getSession();
         if (!data.session) throw new Error('Your session expired. Sign in again; keep this page open to retain your text.');
         const response = await fetch(`/api/admin/${path}`, {
@@ -40,14 +41,18 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? 'The action failed. Keep the draft open and try again.');
         return result;
-    }
+    }, [client]);
+
+    const [draft] = useState(() => createSelectedDraft(api));
+    const [{ posts, post, dirty, deletionUncertain }, setDraft] = useState(draft.snapshot);
+    function syncDraft() { setDraft(draft.snapshot); }
 
     useEffect(() => {
         let active = true;
         void client.auth.getSession().then(({ data }) => { if (active) { setSession(data.session); setRestoring(false); } });
         const { data } = client.auth.onAuthStateChange((_event, next) => {
             if (!active) return;
-            if (!next) { draft.retainDocument(); syncDraft(); }
+            if (!next) { draft.retainDocument(); syncDraft(); setReview(null); }
             setSession(next);
         });
         return () => { active = false; data.subscription.unsubscribe(); };
@@ -124,15 +129,19 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
 
     async function uploadFile(file: File): Promise<string> {
         if (!(imageTypes as readonly string[]).includes(file.type) || !file.size || file.size > MAX_IMAGE_BYTES) throw new Error('Choose a JPEG, PNG, GIF, or WebP image up to 20 MB.');
-        setUploads((count) => count + 1); setError('');
+        const id = crypto.randomUUID();
+        const stage = (stage: Stage) => setTransfers(items => items.map(item => item.id === id ? { ...item, stage } : item));
+        setTransfers(items => [...items, { id, name: file.name, stage: 'preparing' }]); setError('');
         try {
             const reservation = await api('media', { size: file.size, type: file.type });
+            stage('uploading');
             const uploaded = await fetch(reservation.url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type }, credentials: 'omit' });
             if (!uploaded.ok) throw new Error('The upload failed. Check your connection and try again.');
+            stage('confirming');
             const completed = await api(`media/${reservation.id}`, {});
             return completed.url;
         } catch (failure) { setError(failure instanceof Error ? failure.message : 'The upload failed. Try again.'); throw failure; }
-        finally { setUploads((count) => count - 1); }
+        finally { setTransfers(items => items.filter(item => item.id !== id)); }
     }
 
     function previewPage(html: string, title: string, paperUrl: string) {
@@ -147,80 +156,91 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         : post?.state === 'legacy' ? post.revision ? 'Original live · draft saved' : 'Original live'
         : post?.state === 'hidden' ? 'Unpublished · draft retained' : post?.revision ? 'Draft saved · not on site' : 'Not saved yet');
 
-    return <div className="admin-app" data-deletion-uncertain={deletionUncertain || undefined}>
-        <header className="admin-header"><a className="admin-link" href="/">My brain is a goldmine</a><h1>Publishing</h1>
-            {session && <button className="admin-button" disabled={busy || uploads > 0} onClick={() => {
+    return <Workspace title="My brain is a goldmine" className="publishing"
+        account={session && <button type="button" disabled={busy || uploads > 0} onClick={() => {
                 if (canLeave()) void run(async () => {
                     const { error } = await client.auth.signOut();
                     if (error) throw new Error('Sign-out failed. Please try again.');
                     draft.select(null); draft.setInventory([]); syncDraft(); setPreview(null);
+                    setSection('entries'); setInventoryOpen(true);
                 });
-            }}>Sign out</button>}</header>
-        {error && <div className="admin-message error" role="alert">{error}</div>}
-        {notice && <div className="admin-message" role="status">{notice}</div>}
-        {session && authorized && <nav className="admin-sections" aria-label="Publishing sections">
-            <button className="admin-button" aria-pressed={section === 'entries'} disabled={busy || uploads > 0} onClick={() => setSection('entries')}>Entries</button>
-            <button className="admin-button" aria-pressed={section === 'media'} disabled={busy || uploads > 0} onClick={() => {
-                if (canLeave()) { draft.select(null); syncDraft(); setPreview(null); setSection('media'); }
+            }}>Sign out</button>}
+        navigation={session && authorized && <>
+            <button type="button" aria-pressed={section === 'entries'} disabled={busy || uploads > 0} onClick={() => setSection('entries')}>Entries</button>
+            <button type="button" aria-pressed={section === 'media'} disabled={busy || uploads > 0} onClick={() => {
+                if (section !== 'media' && canLeave()) {
+                    draft.select(null); syncDraft(); setPreview(null); setNotice(''); setError(''); setSection('media');
+                }
             }}>Media</button>
-        </nav>}
-        {restoring ? <p role="status">Restoring your session…</p> : !session ? <form className="login-form" onSubmit={(event) => {
+        </>}>
+      <div className="cms-body" data-deletion-uncertain={deletionUncertain || undefined}>
+        {error && <Notice error>{error}</Notice>}
+        {notice && session && authorized && <Notice>{notice}</Notice>}
+        {restoring ? <p role="status">Restoring your session…</p> : !session ? <main className="login-form"><form onSubmit={(event) => {
             event.preventDefault(); const form = new FormData(event.currentTarget);
             void run(async () => {
                 const result = await client.auth.signInWithPassword({ email: String(form.get('email')), password: String(form.get('password')) });
                 if (result.error) throw new Error('Sign-in failed. Check your email and password, then try again.');
             });
         }}>
-            <h2 className="admin-heading">Sign in</h2>
-            <label className="admin-label" htmlFor="email">Email</label><input className="admin-input" id="email" name="email" type="email" autoComplete="username" required />
-            <label className="admin-label" htmlFor="password">Password</label><input className="admin-input" id="password" name="password" type="password" autoComplete="current-password" required />
-            <button className="admin-button" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
-        </form> : !authorized ? <p role="status">{error ? 'Try another account or ask the site owner for access.' : 'Checking access…'}</p>
+            <h1 className="cms-title">Sign in</h1>
+            <Field label="Email"><input id="email" name="email" type="email" autoComplete="username" required /></Field>
+            <Field label="Password"><input id="password" name="password" type="password" autoComplete="current-password" required /></Field>
+            <Action tone="primary" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</Action>
+        </form></main> : !authorized ? <p role="status">{error ? 'Try another account or ask the site owner for access.' : 'Checking access…'}</p>
             : section === 'media' ? <MediaLibrary request={api} busy={busy} run={run} /> : <div className="workspace">
             <aside className="entry-list" aria-label="Entries" data-collapsed={Boolean(post && !inventoryOpen)}>
-                <div className="entry-list-header"><h2 className="admin-heading">Entries</h2>
-                    {post && <button className="admin-button inventory-toggle" aria-expanded={inventoryOpen} aria-controls="entry-inventory" onClick={() => setInventoryOpen((open) => !open)}>{inventoryOpen ? 'Hide entries' : 'Choose entry'}</button>}</div>
+                <div className="cms-row entry-list-header"><h1>Entries</h1>
+                    {post && <Action className="inventory-toggle" aria-expanded={inventoryOpen} aria-controls="entry-inventory" onClick={() => setInventoryOpen((open) => !open)}>{inventoryOpen ? 'Hide entries' : 'Choose entry'}</Action>}</div>
                 <div id="entry-inventory">
-                <button id="new-entry" className="admin-button" disabled={busy || uploads > 0} onClick={() => {
+                <Action id="new-entry" disabled={busy || uploads > 0} onClick={() => {
                     if (canLeave()) select({ id: crypto.randomUUID(), title: '', revision: 0, legacy_key: null, state: 'draft', document: [{ type: 'paragraph' }], legacyHtml: null });
-                }}>New entry</button>
-                <ul>{posts.map((item) => <li key={item.id}><button className="admin-button" aria-current={item.id === post?.id ? 'true' : undefined} disabled={busy || uploads > 0} onClick={() => {
+                }}>New entry</Action>
+                <ul>{posts.map((item) => <li key={item.id}><button type="button" aria-current={item.id === post?.id ? 'true' : undefined} disabled={busy || uploads > 0} onClick={() => {
                     if (canLeave()) void run(async () => select(await api(`posts/${item.id}`)));
                 }}><span>{item.title}</span><small>{item.state === 'legacy' ? 'Original live' : item.state === 'published' ? item.hasUnpublishedChanges ? 'Published · newer draft' : 'Published' : item.state === 'hidden' ? 'Unpublished' : 'Draft'}</small></button></li>)}</ul>
                 </div>
             </aside>
             <main className="writing-area">{!post ? <div className="editor-empty"><h2 className="admin-heading">Choose an entry or start a new one.</h2></div> : <>
-                <label className="admin-label" htmlFor="entry-title">Title</label><input className="admin-input" id="entry-title" value={post.title} disabled={busy || deletionUncertain} maxLength={200} onChange={(event) => { draft.change({ title: event.target.value }); syncDraft(); setPreview(null); setView('write'); }} />
+                <Field label="Title"><input id="entry-title" value={post.title} disabled={busy || deletionUncertain} maxLength={200} onChange={(event) => { draft.change({ title: event.target.value }); syncDraft(); setPreview(null); setView('write'); }} /></Field>
                 <div className="publishing-actions">
-                    <span role="status">{status}</span>
+                    <span className="cms-note" role="status">{status}</span>
                     <div className="publishing-buttons">
-                    <button className="admin-button" disabled={busy || deletionUncertain || uploads > 0 || !canWrite || (!dirty && post.revision > 0)} onClick={() => void run(async () => { await save(); }, 'Saving…')}>Save draft</button>
-                    <button className="admin-button primary" disabled={busy || deletionUncertain || uploads > 0 || !canWrite} onClick={() => void run(publish, 'Publishing…')}>{live ? 'Update live post' : 'Publish'}</button>
-                    {live && <button className="admin-button unpublish-button" disabled={busy || uploads > 0 || dirty} onClick={() => {
-                        if (window.confirm('Unpublish this entry? Your draft and images will stay saved.')) void run(async () => {
+                    <Action disabled={busy || deletionUncertain || uploads > 0 || !canWrite || (!dirty && post.revision > 0)} onClick={() => void run(save, 'Saving…')}>Save draft</Action>
+                    <Action tone="primary" disabled={busy || deletionUncertain || uploads > 0 || !canWrite} onClick={() => void run(publish, 'Publishing…')}>{live ? 'Update live post' : 'Publish'}</Action>
+                    {live && <Action tone="quiet" disabled={busy || uploads > 0 || dirty} onClick={event => setReview({ action: 'unpublish', trigger: event.currentTarget })}>Unpublish</Action>}
+                    {!live && post.revision > 0 && <Action tone="danger" disabled={busy || deletionUncertain || uploads > 0 || dirty} onClick={event => setReview({ action: 'delete', trigger: event.currentTarget })}>Delete permanently</Action>}
+                    </div>
+                </div>
+                {review && <Review title={review.action === 'delete' ? `Permanently delete “${post.title}”?` : `Unpublish “${post.title}”?`}
+                    confirm={review.action === 'delete' ? 'Delete permanently' : 'Unpublish'} destructive={review.action === 'delete'}
+                    busy={busy} onCancel={() => { setReview(null); requestAnimationFrame(() => review.trigger.focus()); }} onConfirm={() => {
+                        setReview(null);
+                        if (dirty || uploads || deletionUncertain) return;
+                        if (review.action === 'delete') void run(deletePost, 'Deleting…');
+                        else void run(async () => {
                             await draft.hide(); syncDraft(); setPreview(null); setView('write');
                             setNotice('Unpublished. Your saved draft is retained.');
                         }, 'Unpublishing…');
-                    }}>Unpublish</button>}
-                    {!live && post.revision > 0 && <button className="admin-button unpublish-button" disabled={busy || deletionUncertain || uploads > 0 || dirty} onClick={() => {
-                        if (window.confirm(`Permanently delete “${post.title}”?\n\nThis removes the draft and its history and cannot be undone. Images and video are kept.`)) void run(deletePost, 'Deleting…');
-                    }}>Delete permanently</button>}
-                    </div>
-                </div>
-                {live && dirty && <p className="publishing-help admin-copy">Save your draft before unpublishing.</p>}
-                {!live && dirty && post.revision > 0 && <p className="publishing-help admin-copy">Save your draft before deleting, or reload to discard unsaved changes.</p>}
-                {(uploads > 0 || !canWrite) && <p className="publishing-help admin-copy">{uploads ? 'Finish uploading before saving or publishing.' : !post.title.trim() ? 'Add a title to save or publish.' : 'Import the original to start editing.'}</p>}
+                    }}>
+                    <p>{review.action === 'delete' ? 'This removes the draft and its history and cannot be undone. Images and video are kept.' : 'Your draft and images will stay saved.'}</p>
+                </Review>}
+                {live && dirty && <p className="cms-note">Save your draft before unpublishing.</p>}
+                {!live && dirty && post.revision > 0 && <p className="cms-note">Save your draft before deleting, or reload to discard unsaved changes.</p>}
+                {transfers.map(({ id, name, stage }) => <Transfer key={id} name={name} stage={stage} />)}
+                {(uploads > 0 || !canWrite) && <p className="cms-note">{uploads ? 'Finish uploading before saving or publishing.' : !post.title.trim() ? 'Add a title to save or publish.' : 'Import the original to start editing.'}</p>}
                 <nav className="editor-views" aria-label="Editor view">
-                    <button className="admin-button" aria-pressed={view === 'write'} disabled={busy} onClick={() => setView('write')}>Write</button>
-                    <button className="admin-button" aria-pressed={view === 'preview'} disabled={busy || uploads > 0 || !canWrite} onClick={() => void run(showPreview, 'Loading preview…')}>Preview</button>
+                    <Action tone={view === 'write' ? 'primary' : 'quiet'} aria-pressed={view === 'write'} disabled={busy} onClick={() => setView('write')}>Write</Action>
+                    <Action tone={view === 'preview' ? 'primary' : 'quiet'} aria-pressed={view === 'preview'} disabled={busy || uploads > 0 || !canWrite} onClick={() => void run(showPreview, 'Loading preview…')}>Preview</Action>
                 </nav>
                 {view === 'write' ? !draft.document && !importOriginal ? <div className="original-notice"><h2 className="admin-heading">{post.state === 'legacy' ? 'The original is still live.' : 'The original is saved.'}</h2><p className="admin-copy">Importing may change galleries and formatting. Changes stay private until you publish.</p>
-                    <button className="admin-button" onClick={() => setImportOriginal(true)}>Import original into BlockNote</button></div> : <Suspense fallback={<p className="admin-copy" role="status">Loading BlockNote…</p>}>
+                    <Action onClick={() => setImportOriginal(true)}>Import original into BlockNote</Action></div> : <Suspense fallback={<p className="admin-copy" role="status">Loading BlockNote…</p>}>
                     <DocumentEditor key={post.id} initialContent={draft.document} legacyHtml={post.legacyHtml} disabled={busy || deletionUncertain} onChange={changed} onError={setError} uploadFile={uploadFile}
                         resolveFileUrl={async (value) => mediaPath.test(value) ? (await api(`media/${value.slice(7)}`)).url : value} />
                 </Suspense> : preview && <section className="preview"><h2 className="admin-heading">Preview</h2><p className="admin-copy">Preview does not save or publish.</p>
                     <iframe title="Post preview" sandbox="allow-scripts" srcDoc={preview} /></section>}
             </>}</main>
         </div>}
-    </div>;
+      </div>
+    </Workspace>;
 }

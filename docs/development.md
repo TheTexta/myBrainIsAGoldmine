@@ -29,6 +29,25 @@ deploy. Exact production/preview origins must be trusted at build time; wildcard
 preview-host trust is intentionally absent. Read the
 [activation checklist](publishing.md#production-activation-checklist) before deployment.
 
+## Shared editor workspace
+
+`src/pages/admin.astro` imports the shared stylesheet and mounts the browser-only
+React `AdminApp`. The release manifest is `src/lib/shared-cms/release.json`.
+Use the React pin even though the host framework is Astro. From a reviewed
+`dextery-infrastructure` checkout beside this repository:
+
+```sh
+node cms/sync.mjs --check myBrainIsAGoldmine ../myBrainIsAGoldmine
+node fleet/cms/index.mjs --plan
+node fleet/cms/index.mjs --sync myBrainIsAGoldmine
+```
+
+The last command updates pinned assets only and requires clean checkouts.
+Review the manifest and host changes together. Run `npm run verify` and the
+publishing, deletion and media Playwright suites here. The shared `access.ts`
+file travels with the pin but is not an application dependency. Authorization
+remains in `src/lib/server.ts` and the site’s database policies.
+
 ## Checks
 
 Run commands from the repository root after `npm ci`.

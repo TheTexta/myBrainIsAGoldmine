@@ -14,6 +14,42 @@ test.beforeEach(async ({ page, request }) => {
     await page.route('**/*', localRequestsOnly);
 });
 
+test('shared workspace keeps appearance, keyboard focus and the open BlockNote draft', async ({ page }, info) => {
+    await page.setViewportSize({ width: info.project.name === 'mobile' ? 320 : 1440, height: 860 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await signIn(page);
+    await page.getByRole('button', { name: 'New entry' }).click();
+    const editor = page.locator('.bn-editor');
+    await editor.fill('Keep this draft while switching themes');
+    const account = page.getByRole('button', { name: 'Account', exact: true });
+    await account.press('Enter');
+    const appearance = page.getByLabel('Appearance');
+    await appearance.selectOption('dark');
+    await expect(page.locator('.cms-workspace')).toHaveCSS('color-scheme', 'dark');
+    await expect(page.locator('.bn-container')).toHaveAttribute('data-color-scheme', 'dark');
+    await expect(page.getByRole('link', { name: 'View site' })).toHaveAttribute('target', '_blank');
+    await expect(page.getByRole('link', { name: /Dexter Young/ })).toHaveAttribute('href', 'https://dextery.dev/');
+    await appearance.press('Escape');
+    await expect(account).toBeFocused();
+    await expect(editor).toContainText('Keep this draft while switching themes');
+    await page.locator('html').evaluate(el => el.style.fontSize = '200%');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await page.locator('html').evaluate(el => el.style.removeProperty('font-size'));
+    await page.screenshot({ path: `.impeccable/review/workspace-dark-${info.project.name}.png`, fullPage: true });
+    await page.getByLabel('Title', { exact: true }).fill('Theme test');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByText('Draft saved. The live site has not changed.')).toBeVisible();
+    await page.reload();
+    await account.click();
+    await expect(appearance).toHaveValue('dark');
+    await appearance.selectOption('light');
+    await expect(page.locator('.cms-workspace')).toHaveCSS('color-scheme', 'light');
+    await appearance.selectOption('system');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Workspace' })).toHaveCount(0);
+});
+
 test('writes, saves privately, previews, publishes, uploads, and unpublishes', async ({ page, request }, testInfo) => {
     const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
     await signIn(page);
@@ -65,10 +101,10 @@ test('writes, saves privately, previews, publishes, uploads, and unpublishes', a
     // Reusing an earlier browser upload capability cannot replace sealed bytes.
     await request.put(reservation.url, { data: Buffer.alloc(original.length, 0), headers: { 'Content-Type': 'image/png' } });
     expect(await (await request.get(media.url)).body()).toEqual(original);
-    page.once('dialog', (dialog) => dialog.accept());
     await expect(page.getByRole('button', { name: 'Unpublish', exact: true })).toBeVisible();
     await expect(page.locator('details').filter({ has: page.getByRole('button', { name: 'Unpublish', exact: true }) })).toHaveCount(0);
     await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unpublish' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Unpublished. Your saved draft' })).toBeVisible();
     expect(await (await request.get('/')).text()).not.toContain('A new BlockNote entry');
     expect((await request.get(media.url)).status()).toBe(404);
@@ -97,7 +133,7 @@ test('keeps BlockNote typography and geometry independent of site styling', asyn
     expect(metrics.withSiteStyles).toEqual(metrics.vendorOnly);
     const siteCss = await readFile('src/styles/admin.css', 'utf8');
     expect(siteCss).not.toMatch(/\.(?:bn-|mantine-)/);
-    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toHaveCSS('border-top-width', '4px');
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toHaveCSS('font-family', /CMS Text/);
 });
 
 test('keeps mobile publishing controls visible without a stretched entry picker', async ({ page }, testInfo) => {
@@ -127,8 +163,8 @@ test('keeps mobile publishing controls visible without a stretched entry picker'
     await expect(page.getByText('Save your draft before unpublishing.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save draft', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Unpublish', exact: true })).toBeEnabled();
-    page.once('dialog', (dialog) => dialog.dismiss());
     await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Draft saved · changes not published' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Unpublish', exact: true })).toBeEnabled();
 });
@@ -172,7 +208,7 @@ test('rejects missing authorization, cross-origin writes, and other-site identit
     expect(html).not.toContain('test-service-role'); expect(html).not.toContain('test-secret-not-a-credential');
 });
 
-test('retains local text when another editing session saves first', async ({ page, request }) => {
+test('retains local text when another editing session saves first', async ({ page, request, baseURL }) => {
     await signIn(page);
     await page.getByRole('button', { name: 'New entry', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill('Concurrent editing');
@@ -182,7 +218,7 @@ test('retains local text when another editing session saves first', async ({ pag
     const saved = await (await firstSave).json();
     const signed = await request.post('http://127.0.0.1:54329/auth/v1/token', { data: { email: 'editor@local.test' } });
     const { access_token } = await signed.json();
-    expect((await request.post('/api/admin/posts', { headers: { Authorization: `Bearer ${access_token}`, Origin: 'http://127.0.0.1:4323' },
+    expect((await request.post('/api/admin/posts', { headers: { Authorization: `Bearer ${access_token}`, Origin: baseURL! },
         data: { id: saved.id, revision: saved.revision, title: 'Saved in another session', document: saved.document } })).status()).toBe(200);
     await page.locator('.bn-editor').fill('Keep my unsaved local writing');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -191,10 +227,10 @@ test('retains local text when another editing session saves first', async ({ pag
     await expect(page.getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
 });
 
-test('rejects a non-image disguised as a PNG before sealing it', async ({ request }) => {
+test('rejects a non-image disguised as a PNG before sealing it', async ({ request, baseURL }) => {
     const signed = await request.post('http://127.0.0.1:54329/auth/v1/token', { data: { email: 'editor@local.test' } });
     const { access_token } = await signed.json();
-    const headers = { Authorization: `Bearer ${access_token}`, Origin: 'http://127.0.0.1:4323' };
+    const headers = { Authorization: `Bearer ${access_token}`, Origin: baseURL! };
     const bytes = Buffer.from('<svg onload="alert(1)"></svg>');
     const reservation = await (await request.post('/api/admin/media', { headers, data: { size: bytes.length, type: 'image/png' } })).json();
     await request.put(reservation.url, { data: bytes, headers: { 'Content-Type': 'image/png' } });

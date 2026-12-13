@@ -1,0 +1,14 @@
+{
+  "version": "1.3.1",
+  "files": {
+    "access.ts": "126c65f2d21e8d54e5da24bab01111afec90b33a953031e2d773bb156b242812",
+    "core.ts": "8f75d7d2e8fc40c8bd092873cf806ade85b778b4cbbe5e742cad1484b5349140",
+    "gallery.ts": "629f41625f0d7f6d8c28a2571791ad38562e53c68bc7aa4bebcb70c619372702",
+    "workspace.css": "5ed73611cbd07eedee7c3d5efdd82df7ecdabed9e4fb49ae1c27c7cc085c74eb",
+    "react.tsx": "4534af4ce41cd27fb68986635a780ebe96599240969eb72d221666c9c281b17b",
+    "fonts/RedHatText.ttf": "35b67431612b0ac2f353399081b6b3f946c24a3131e6d082ab97b55c5a1806c2",
+    "fonts/RedHatText-OFL.txt": "3218991713634d206bd0ad084af34dfbef40e7bb16f04c614ff64eef41179086",
+    "fonts/RedHatDisplay.ttf": "eab64e58200ad828e24efb15489f44359fc125e732cce33d79b3bed8d27375ac",
+    "fonts/RedHatDisplay-OFL.txt": "3218991713634d206bd0ad084af34dfbef40e7bb16f04c614ff64eef41179086"
+  }
+}

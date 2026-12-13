@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Action, Field, ImageGallery, Notice, Review, galleryItem } from '../../lib/shared-cms/react';
 
 interface Upload {
     id: string; revision: number; content_type: string; size_bytes: number; created_at: string;
@@ -6,12 +7,38 @@ interface Upload {
     blockedReason: string | null; uses: { id: string; title: string; source: string }[];
 }
 type Request = (path: string, body?: unknown, method?: 'DELETE') => Promise<unknown>;
+async function imageUrl(request: Request, id: string) {
+    const result = await request(`media/${id}`);
+    if (!result || typeof result !== 'object' || !('url' in result) || typeof result.url !== 'string') throw new Error('The private image could not be inspected.');
+    return result.url;
+}
+
+function Thumbnail({ id, request }: { id: string; request: Request }) {
+    const [url, setUrl] = useState<string | null>(null);
+    useEffect(() => {
+        let active = true;
+        void imageUrl(request, id).then(value => { if (active) setUrl(value); })
+            .catch(() => { if (active) setUrl(''); });
+        return () => { active = false; };
+    }, [id, request]);
+    return <div {...galleryItem()}>
+        <a className="cms-thumbnail" href={`#image-${id}`} aria-label={`Image details ${id}`}>
+            {url ? <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setUrl('')} />
+                : <span className="cms-gallery-error">{url === null ? 'Loading…' : 'Preview unavailable'}</span>}
+        </a>
+        <span className="cms-gallery-caption">…{id.slice(-8)}</span>
+    </div>;
+}
+
 export default function MediaLibrary({ request, busy, run }: {
     request: Request; busy: boolean; run: (action: () => Promise<void>, label?: string) => Promise<void>;
 }) {
     const [uploads, setUploads] = useState<Upload[] | null>(null);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [review, setReview] = useState<{ upload: Upload; trigger: HTMLButtonElement } | null>(null);
+    const [query, setQuery] = useState('');
+    const [limit, setLimit] = useState(0);
     const [uncertain, setUncertain] = useState<string | null>(null);
     const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
     const refreshButton = useRef<HTMLButtonElement>(null);
@@ -28,7 +55,7 @@ export default function MediaLibrary({ request, busy, run }: {
         return value;
     }
     async function refresh() {
-        setError(''); setNotice(''); setUploads(null); setPreview(null);
+        setError(''); setNotice(''); setUploads(null); setPreview(null); setLimit(0);
         try { setUploads(inspect(await request('media'))); setUncertain(null); }
         catch (failure) { setError(failure instanceof Error ? failure.message : 'Media could not be inspected. Try refreshing.'); }
     }
@@ -54,16 +81,36 @@ export default function MediaLibrary({ request, busy, run }: {
             setError(`${failure instanceof Error ? failure.message : 'Removal could not be confirmed.'} Do not retry. Refresh Media to check.`);
         }
     }
+    const search = query.trim().toLowerCase();
+    const matches = uploads?.filter(item => !search || [item.id, item.content_type, item.object_key, ...item.uses.map(use => use.title || use.id)]
+        .some(value => value.toLowerCase().includes(search))) ?? [];
+    const ready = matches.filter(item => item.state === 'ready' && item.removal_state === 'active');
     return <main className="media-library">
-        <div className="media-heading"><h2 className="admin-heading">Media</h2>
-            <button ref={refreshButton} className="admin-button" disabled={busy} onClick={() => void run(refresh)}>Refresh Media</button></div>
-        <p className="admin-copy">Deleting a post keeps its uploaded images here.</p>
-        {error && <p className="admin-message error" role="alert">{error}</p>}
-        {notice && <p className="admin-message" role="status">{notice}</p>}
+        <div className="cms-row"><h1 className="cms-title">Media</h1>
+            <button ref={refreshButton} className="cms-action" disabled={busy || (!uploads && !error)} onClick={() => void run(refresh)}>Refresh Media</button></div>
+        <p className="cms-note">Deleting a post keeps its uploaded images here.</p>
+        {error && <Notice error>{error}</Notice>}
+        {notice && <Notice>{notice}</Notice>}
+        {uploads && uploads.length > 0 && <>
+            <div className="media-filters">
+                <Field label="Find an image"><input type="search" value={query} placeholder="Entry title, image ID or type"
+                    onChange={event => { setQuery(event.target.value); setLimit(0); setPreview(null); }} /></Field>
+                {ready.length > 0 && <Action aria-expanded={limit > 0} onClick={() => setLimit(limit ? 0 : 8)}>
+                    {limit ? 'Hide previews' : 'Show previews'}
+                </Action>}
+            </div>
+            {limit > 0 && ready.length > 0 && <>
+                <ImageGallery label="Private image previews">
+                    {ready.slice(0, limit).map(item => <Thumbnail key={item.id} id={item.id} request={request} />)}
+                </ImageGallery>
+                {ready.length > limit && <Action onClick={() => setLimit(limit + 8)}>Show more previews</Action>}
+            </>}
+            {!matches.length && <p role="status">No images match your search.</p>}
+        </>}
         {!uploads && !error ? <p role="status">Loading images…</p> : uploads?.length === 0
             ? <p role="status">No images uploaded yet. Artwork and embeds aren’t listed.</p>
-            : <ul className="media-inventory">{uploads?.map((upload) => <li key={upload.id}>
-                <h3>Image …{upload.id.slice(-8)}</h3>
+            : <ul className="media-inventory">{matches.map((upload) => <li className="cms-entry" id={`image-${upload.id}`} tabIndex={-1} key={upload.id}>
+                <h2>Image …{upload.id.slice(-8)}</h2>
                 <p>{upload.content_type} · {upload.size_bytes.toLocaleString()} bytes · {upload.removal_state === 'active' ? upload.state : upload.removal_state}</p>
                 <p>{upload.blockedReason ?? 'Verified unused · never published · no derivatives'}</p>
                 {upload.uses.length > 0 && <ul aria-label="Saved uses">{upload.uses.map((use) => <li key={`${use.source}-${use.id}`}>{use.source}: {use.title || use.id}</li>)}</ul>}
@@ -75,17 +122,19 @@ export default function MediaLibrary({ request, busy, run }: {
                     <dt>SHA-256</dt><dd>{upload.sha256 ?? 'Not verified'}</dd>
                     <dt>Revision</dt><dd>{upload.revision}</dd>
                 </dl></details>
-                <div className="media-actions">
-                    {upload.state === 'ready' && upload.removal_state === 'active' && <button className="admin-button" aria-label={`Inspect image ${upload.id}`} disabled={busy} onClick={() => void run(async () => {
-                        const result = await request(`media/${upload.id}`);
-                        if (!result || typeof result !== 'object' || !('url' in result) || typeof result.url !== 'string') throw new Error('The private image could not be inspected.');
-                        setPreview({ id: upload.id, url: result.url });
-                    })}>Inspect image</button>}
-                    {upload.blockedReason === null && <button className="admin-button" aria-label={`Remove permanently ${upload.id}`} disabled={busy || uncertain === upload.id} onClick={() => {
-                        if (window.confirm(`Permanently remove image “${upload.id}”?\n\nThis deletes the original and incoming upload. This cannot be undone.`)) void run(() => remove(upload), 'Removing image…');
-                    }}>Remove permanently</button>}
+                <div className="cms-actions">
+                    {upload.state === 'ready' && upload.removal_state === 'active' && <Action aria-label={`Inspect image ${upload.id}`} disabled={busy} onClick={() => void run(async () => {
+                        setPreview({ id: upload.id, url: await imageUrl(request, upload.id) });
+                    })}>Inspect image</Action>}
+                    {upload.blockedReason === null && <Action tone="danger" aria-label={`Remove permanently ${upload.id}`} disabled={busy || uncertain !== null}
+                        onClick={event => setReview({ upload, trigger: event.currentTarget })}>Remove permanently</Action>}
                 </div>
-                {preview?.id === upload.id && <img className="media-preview" src={preview.url} alt={`Private inspection of image ${upload.id}`} />}
+                {preview?.id === upload.id && <img className="media-preview" referrerPolicy="no-referrer" src={preview.url} alt={`Private inspection of image ${upload.id}`} />}
             </li>)}</ul>}
+        {review && <Review title={`Permanently remove image “${review.upload.id}”?`} confirm="Remove permanently" destructive busy={busy}
+            onCancel={() => { setReview(null); requestAnimationFrame(() => review.trigger.focus()); }}
+            onConfirm={() => { setReview(null); void run(() => remove(review.upload), 'Removing image…'); }}>
+            <p>This deletes the original and incoming upload. This cannot be undone.</p>
+        </Review>}
     </main>;
 }

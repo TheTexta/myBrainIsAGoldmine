@@ -1,107 +1,91 @@
-@import "./tailwind.css";
-
-@layer base {
-    :root { @apply bg-admin-canvas font-admin text-admin-ink; color-scheme: light; accent-color: var(--color-admin-ink); }
-    body { @apply m-0; }
+/* Workspace primitives come from the pin. BlockNote owns its writing surface. */
+body { margin: 0; }
+.publishing { caret-color: var(--cms-ink); scrollbar-color: var(--cms-muted) var(--cms-canvas); }
+.publishing .cms-body { padding-block-start: 2.5rem; }
+.publishing .cms-body > .cms-notice { margin-bottom: 1.5rem; }
+.publishing :is(button, input, summary, [tabindex]) { scroll-margin-block: calc(var(--cms-header-height, 5rem) + 1rem) 3rem; }
+.publishing .cms-review { box-sizing: border-box; overflow-wrap: anywhere; }
+.publishing .cms-review .cms-actions { justify-content: flex-end; }
+.setup-notice { box-sizing: border-box; min-height: 100dvh; padding: 10vh var(--cms-gutter); text-align: center; }
+.login-form { width: min(100%, 26rem); margin: 8vh auto; }
+.login-form form { display: grid; gap: 1.5rem; }
+.publishing .admin-heading, .entry-list h1, .media-inventory h2 {
+    margin: 0;
+    font: 600 1.5rem/1.25 var(--cms-display);
 }
+.admin-copy { max-width: 70ch; }
 
-/* Only site-owned classes: no element-wide resets or BlockNote/Mantine overrides. */
-@layer components {
-    .admin-button, .admin-input { @apply box-border min-h-11 rounded-none border-4 border-solid border-admin-border bg-white text-admin-ink; font: inherit; }
-    .admin-button { @apply cursor-pointer px-4 py-3; }
-    .admin-button:hover:not(:disabled) { @apply bg-[#e5e5e5]; }
-    .admin-button:disabled { @apply cursor-not-allowed opacity-50; }
-    .admin-button.primary { @apply bg-admin-ink text-white; }
-    .admin-button.primary:hover:not(:disabled) { @apply bg-[#383838]; }
-    .admin-input { @apply w-full px-3 py-3; }
-    .admin-input::placeholder { @apply text-[#626262]; }
-    .admin-button:focus-visible, .admin-input:focus-visible, .admin-link:focus-visible, .editor-tools > summary:focus-visible { @apply outline-4 outline-offset-4 outline-admin-focus; }
-    .admin-input::selection { @apply bg-[#343434] text-white; }
-    .admin-link { color: inherit; text-underline-offset: 4px; }
-    .admin-label { @apply mb-2 block font-semibold; }
-    .admin-heading { @apply mt-0 mb-4; font-size: 1.2rem; }
-    .admin-copy { @apply mt-0 max-w-[70ch]; line-height: 1.6; }
-    .admin-header { @apply flex items-center gap-8 bg-black px-8 py-4 text-white; }
-    .admin-header > a { font-family: Georgia, serif; font-size: 1.4rem; }
-    .admin-header h1 { @apply m-0 font-normal; font-size: 1rem; }
-    .admin-header > button { @apply ml-auto; }
-    .admin-app > p { @apply m-8; }
-    .admin-message { @apply bg-[#e4efe7] px-8 py-4 text-[#174c29]; line-height: 1.5; }
-    .admin-message.error { @apply bg-[#f7e5e2] text-[#872f25]; }
-    .login-form, .setup-notice { @apply box-border mx-auto my-16 max-w-128 p-8; }
-    .login-form input { @apply mb-6; }
-    .workspace { @apply grid grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]; min-height: calc(100vh - 80px); }
-    .entry-list { @apply border-0 border-r-4 border-solid border-[#b8b8b8] px-5 py-8; }
-    #entry-inventory > button { @apply w-full; }
-    .inventory-toggle { @apply hidden; }
-    .entry-list ul { @apply my-4 list-none p-0; }
-    .entry-list li button { @apply w-full border-0 bg-transparent px-3 py-4 text-left; overflow-wrap: anywhere; }
-    .entry-list button[aria-current] { @apply bg-[#dedede]; }
-    .entry-list span, .entry-list small { @apply block; }
-    .entry-list small { @apply mt-1 text-admin-muted; }
-    .writing-area { @apply min-w-0 bg-white py-8; padding-inline: round(nearest, clamp(1rem, 4vw, 4rem), var(--spacing)); }
-    #entry-title { font-family: Georgia, serif; font-size: clamp(1.2rem, 2vw, 1.8rem); }
-    .publishing-actions { @apply mt-4 mb-4 flex flex-wrap items-center gap-2; }
-    .publishing-actions > span { @apply mr-auto text-admin-muted; font-size: .85rem; }
-    .publishing-buttons { @apply flex flex-wrap items-center gap-2; }
-    .unpublish-button { @apply border-transparent bg-transparent underline underline-offset-4; }
-    .publishing-help { @apply mb-6 text-admin-muted; font-size: .85rem; }
-    .editor-views { @apply mb-4 flex flex-wrap items-center gap-2; }
-    .editor-views .admin-button { @apply border-0 bg-transparent; }
-    .editor-views .admin-button[aria-pressed="true"] { @apply bg-admin-ink text-white; }
-    .original-notice, .editor-empty { @apply max-w-[65ch] py-8; }
-    .editor-tools { @apply mb-8 border-0 border-b-4 border-solid border-[#ccc]; }
-    .editor-tools > summary { @apply min-h-11 cursor-pointer py-3; }
-    .embed-form { @apply pb-6; }
-    .image-upload { @apply mt-4 mb-6 max-w-128; }
-    .image-upload input { @apply mt-2; }
-    .embed-form > div { @apply flex gap-2; }
-    .embed-form input { @apply min-w-0; }
-    .embed-form button { @apply shrink-0; }
-    .editor-embed { @apply box-border w-full border-4 border-solid border-[#b8b8b8] p-4; }
-    .editor-embed span { @apply mt-2 block; overflow-wrap: anywhere; font-size: .85rem; }
-    .preview { @apply mt-0 border-0 pt-0; }
-    .preview iframe { @apply box-border h-168 w-full border-4 border-solid border-[#999] bg-black; }
-    .admin-sections { @apply flex gap-2 px-5 py-3; }
-    .admin-sections [aria-pressed="true"] { @apply bg-admin-ink text-white; }
-    .media-library { @apply mx-auto box-border max-w-256 bg-white p-8; }
-    .media-heading, .media-actions { @apply flex flex-wrap items-center gap-3; }
-    .media-heading { @apply mb-6 justify-between; }
-    .media-heading h2 { @apply mb-0; }
-    .media-inventory { @apply list-none p-0; }
-    .media-inventory > li { @apply border-0 border-t-4 border-solid border-[#ccc] py-6; overflow-wrap: anywhere; }
-    .media-inventory h3 { @apply mt-0; font-size: 1rem; }
-    .media-inventory details { @apply mb-4; }
-    .media-inventory summary { @apply min-h-11 cursor-pointer; }
-    .media-inventory dt { @apply font-semibold; }
-    .media-inventory dd { @apply ml-0 mb-3; }
-    .media-actions .admin-button { @apply max-w-full; overflow-wrap: anywhere; }
-    .media-preview { @apply mt-4 block h-auto max-h-128 max-w-full; }
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(15rem, 22%) minmax(0, 1fr);
+    gap: clamp(1.5rem, 4vw, 4rem);
 }
+.entry-list { padding-right: 1.5rem; border-right: 1px solid var(--cms-rule); }
+.entry-list-header { min-height: 2.75rem; }
+.entry-list .inventory-toggle { display: none; }
+#entry-inventory { margin-top: 1rem; }
+#new-entry { width: 100%; }
+.entry-list ul { margin: 1rem 0 0; padding: 0; list-style: none; }
+.entry-list li + li { border-top: 1px solid var(--cms-rule); }
+.entry-list li button {
+    width: 100%;
+    padding: .875rem .75rem;
+    background: transparent;
+    color: inherit;
+    border: none;
+    cursor: pointer;
+    font: 550 1rem/1.375 var(--cms-text);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.entry-list li button:is([aria-current], :hover:not(:disabled)) { background: var(--cms-surface); }
+.entry-list li button:disabled { opacity: .55; cursor: wait; }
+.entry-list small { display: block; margin-top: .25rem; color: var(--cms-muted); font-weight: 400; }
+.writing-area { min-width: 0; width: min(100%, 57rem); }
+.writing-surface { line-height: normal; overflow-wrap: normal; caret-color: auto; }
+.writing-area #entry-title { font: 550 clamp(1.25rem, 2vw, 1.75rem)/1.3 var(--cms-display); }
+.publishing-actions, .publishing-buttons, .editor-views {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+.publishing-actions { margin-block: 1rem; justify-content: space-between; }
+.publishing-buttons [data-tone="quiet"] { text-decoration: underline; text-underline-offset: .25em; }
+.editor-views { border-top: 1px solid var(--cms-rule); padding-block: 1rem .5rem; }
+.original-notice, .editor-empty { max-width: 65ch; padding-block: 1.5rem; }
+.editor-tools { margin-bottom: 1.5rem; border-bottom: 1px solid var(--cms-rule); }
+.editor-tools > summary, .media-inventory summary { min-height: 2.75rem; cursor: pointer; padding-block: .625rem; }
+.embed-form, .media-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1.5rem; }
+.embed-form .cms-field, .media-filters .cms-field { flex: 1 1 16rem; }
+.editor-embed { width: 100%; border: 1px solid var(--cms-rule); padding: 1rem; }
+.editor-embed span { display: block; overflow-wrap: anywhere; font-size: .875rem; }
+.preview { padding-top: 1rem; }
+.preview iframe { width: 100%; height: 42rem; border: 1px solid var(--cms-rule); background: #000; }
 
-@media (max-width: 760px) {
-    .admin-header { @apply grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 p-4; }
-    .admin-header > a { @apply min-w-0; font-size: 1.15rem; overflow-wrap: anywhere; }
-    .admin-header h1 { @apply col-start-1 row-start-2; }
-    .admin-header > button { @apply col-start-2 row-start-1 row-span-2 px-3 py-2; }
-    .workspace { @apply grid-cols-1 grid-rows-[auto_1fr]; min-height: calc(100dvh - 88px); }
-    .entry-list { @apply border-r-0 border-b-4 p-4; }
-    .entry-list-header { @apply flex items-center justify-between gap-3; }
-    .entry-list-header h2 { @apply mb-0; }
-    .inventory-toggle { @apply block; }
+.media-library { max-width: 64rem; margin: auto; }
+.media-library .cms-gallery { margin-bottom: 1rem; }
+.media-inventory { padding: 0; list-style: none; border-top: 1px solid var(--cms-rule); }
+.media-inventory .cms-entry { padding-block: 1.5rem; }
+.media-inventory h2 { font-size: 1.25rem; }
+.media-inventory p, .media-inventory dl { margin: 0; }
+.media-inventory dt { font-weight: 600; }
+.media-inventory dd { margin: 0 0 .75rem; }
+.media-preview { height: auto; max-height: 32rem; max-width: 100%; }
+
+@media (width < 48rem) {
+    .publishing .cms-body { padding-block-start: 1.5rem; }
+    .publishing .cms-masthead :is(button, a, select) { min-height: 2.75rem; }
+    .workspace { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+    .entry-list { padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--cms-rule); }
+    .entry-list .inventory-toggle { display: inline-flex; }
     .entry-list[data-collapsed="true"] #entry-inventory { display: none; }
-    #entry-inventory { @apply mt-4; }
-    .entry-list ul { @apply max-h-52 overflow-auto; scrollbar-color: #777 #eee; }
-    .writing-area { @apply px-4 py-6; }
-    .publishing-actions { @apply flex-col items-stretch gap-3; }
-    .publishing-actions > span { @apply m-0; line-height: 1.5; overflow-wrap: anywhere; }
-    .publishing-buttons { @apply grid grid-cols-2 items-stretch; }
-    .publishing-buttons .admin-button { @apply min-w-0 px-2; }
-    .publishing-buttons .unpublish-button { @apply col-span-2 justify-self-start; }
-    .admin-message { @apply px-4; }
-    .original-notice, .editor-empty { @apply py-4; }
-    .editor-tools { @apply mb-4; }
-    .embed-form > div { @apply flex-col; }
-    .login-form { @apply mt-8 p-6; }
-    .media-library { @apply p-4; }
+    .entry-list ul { max-height: 16rem; overflow: auto; }
+    .entry-list li button:focus-visible { outline-offset: -2px; }
+    .publishing-actions { align-items: stretch; flex-direction: column; }
+    .publishing-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: .5rem; }
+    .publishing-buttons .cms-action { padding-inline: .5rem; overflow-wrap: anywhere; }
+    .publishing-buttons :nth-child(3) { grid-column: 1 / -1; justify-self: start; }
+    .editor-tools { margin-bottom: 1rem; }
+    .original-notice, .editor-empty { padding-block: .5rem; }
 }

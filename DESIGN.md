@@ -5,15 +5,15 @@ colors:
   public-black: "rgb(0, 0, 0)"
   public-white: "rgb(255, 255, 255)"
   public-ink: "#181818"
-  admin-ink: "#161616"
-  admin-canvas: "#f4f4f4"
+  admin-ink: "#000"
+  admin-canvas: "#fff"
   admin-paper: "#fff"
-  admin-control-border: "#777"
-  admin-control-hover: "#e5e5e5"
-  admin-primary-hover: "#383838"
-  admin-muted: "#555"
-  admin-divider: "#b8b8b8"
-  admin-focus: "#3267b1"
+  admin-control-border: "#000"
+  admin-control-hover: "#e9e9e9"
+  admin-muted: "#585858"
+  admin-focus: "#000"
+  admin-dark-canvas: "#000"
+  admin-dark-ink: "#ebebeb"
 typography:
   public-writing:
     fontFamily: '"Tinos", serif'
@@ -39,23 +39,17 @@ typography:
     fontFamily: "inherit"
     fontSize: "1rem"
   admin-ui:
-    fontFamily: "system-ui, sans-serif"
+    fontFamily: '"CMS Text", system-ui, sans-serif'
     fontSize: "1rem"
   admin-heading:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: "1.2rem"
-  admin-site-link:
-    fontFamily: "Georgia, serif"
-    fontSize: "1.4rem"
-  admin-site-link-mobile:
-    fontFamily: "Georgia, serif"
-    fontSize: "1.15rem"
+    fontFamily: '"CMS Display", system-ui, sans-serif'
+    fontSize: "1.5rem"
   admin-title:
-    fontFamily: "Georgia, serif"
-    fontSize: "clamp(1.2rem, 2vw, 1.8rem)"
+    fontFamily: '"CMS Display", system-ui, sans-serif'
+    fontSize: "clamp(1.25rem, 2vw, 1.75rem)"
   admin-detail:
-    fontFamily: "system-ui, sans-serif"
-    fontSize: ".85rem"
+    fontFamily: '"CMS Text", system-ui, sans-serif'
+    fontSize: ".875rem"
 rounded:
   admin-control: "0"
 spacing:
@@ -72,17 +66,17 @@ components:
     backgroundColor: "{colors.admin-paper}"
     textColor: "{colors.admin-ink}"
     rounded: "{rounded.admin-control}"
-    padding: ".75rem 1rem"
+    padding: ".625rem 1rem"
   admin-button-primary:
     backgroundColor: "{colors.admin-ink}"
     textColor: "{colors.admin-paper}"
     rounded: "{rounded.admin-control}"
-    padding: ".75rem 1rem"
+    padding: ".625rem 1rem"
   admin-input:
     backgroundColor: "{colors.admin-paper}"
     textColor: "{colors.admin-ink}"
     rounded: "{rounded.admin-control}"
-    padding: ".75rem"
+    padding: ".5rem .75rem"
 ---
 
 # Design System: My brain is a goldmine
@@ -95,7 +89,7 @@ collage imagery, original language, and playful interactions.
 The owner's latest material choice replaces black post bodies with supplied white
 recycled-paper texture and black multiply-blended ink; it does not change artwork panels.
 
-The publishing editor is a separate working surface. Its light canvas and
+The publishing editor is a separate working surface. Its shared CMS controls and
 familiar BlockNote controls do not redefine the public site. Product constraints
 remain in `PRODUCT.md`; editor strategy is in `.impeccable/surfaces/admin.md`.
 
@@ -118,8 +112,8 @@ source colours behind posts; the Pinterest placeholders are retired.
 Artwork panels and image frames retain their borders. Existing artwork supplies
 its own colors. Do not recolor media.
 
-Admin uses the separately named neutral tokens above. Blue is keyboard focus,
-not a new public brand accent. Success/error messages use local status colors.
+Admin uses the pinned `src/lib/shared-cms/workspace.css` tokens. Account offers
+System, Light and Dark. Focus uses the current ink; alerts use the CMS danger color.
 
 ## Typography
 
@@ -133,13 +127,13 @@ release exception. Regression tests preserve the chosen responsive scale rather
 than asserting automatic fitting. Its face is now self-hosted TDAText regular,
 also used by the gallery's Back to posts button at 20px. The unmodified font and
 OFL license live under `public/fonts/tdatext/`; no runtime GitHub font fetch is used.
-The footer, writing, artwork lettering, and admin typography are unchanged.
+The public footer, writing and artwork lettering are unchanged.
 Post titles keep normal wrapping. Paper writing selection is
 black background/white text; the surrounding dark presentation keeps white/black selection.
 
-Admin uses the system stack. Its site link and title input use Georgia/serif.
+Admin uses Red Hat Text and Red Hat Display from the shared CMS pin.
 Typography is not forced onto the 4px layout scale. BlockNote retains its supplied
-light-theme editing typography, spacing, and controls, without custom CSS hooks. The content-only
+editing typography, spacing, and controls, using its theme prop. The content-only
 preview loads public CSS and Tinos; it does not reproduce the whole homepage.
 
 ## Layout
@@ -157,9 +151,9 @@ artwork panel retains its different box-sizing/centering, with the owner's local
 padding removal preserved too.
 Shared images normally use 90% width; collage rules remain local.
 
-Admin uses a `minmax(15rem, 19rem)` entry column and flexible writing area. At
-760px and below, entries precede the editor without stretching the collapsed picker
-into empty space. A compact two-column header keeps sign-out beside the site link.
+Admin uses a `minmax(15rem, 22%)` entry column and flexible writing area. Below
+48rem, entries precede the editor without stretching the collapsed picker
+into empty space. Account holds the site link, appearance and sign-out.
 Save and Publish/Update share a two-column action row; Unpublish is directly visible
 below them, not inside a dropdown. Controls retain at least 44px touch targets, and
 insertion tools use a native disclosure. The inventory collapses after selection
@@ -172,7 +166,7 @@ underlay. Page-specific backgrounds remain on the body and paper stays on posts.
 Body isolation keeps negative-z floating media above the body's own background,
 without transforms or a new positioning container that would move the cat/CRT.
 Public pages also declare a black browser theme and dark color scheme, without
-changing the explicitly white post paper or the admin's separate light scheme.
+changing the explicitly white post paper or the admin's independent appearance.
 When the active homepage CRT is a direct body child, a vertical-only document clip
 keeps it off the exposed overscroll canvas. Its horizontal expansion preserves
 the existing header overflow. No transform or new fixed-position containing block
@@ -196,8 +190,8 @@ background-position offset, not a transform on content; reduced motion opts out.
 
 Post panels are borderless; artwork panels, links, and images retain solid borders.
 The viewer X is unboxed, with a square keyboard-focus outline. Admin buttons and inputs
-have square corners and 4px borders. Site-owned artwork offsets and borders use
-the same 4px scale. Do not impose it on third-party editor UI or distort image
+have square corners and shared 1px borders. Site-owned artwork offsets and borders use
+the 4px scale. Do not impose it on third-party editor UI or distort image
 aspect ratios to make intrinsic dimensions land on that scale.
 
 ## Components
@@ -245,14 +239,15 @@ prose defaults or BlockNote/Mantine. Repeated semantic rules use Tailwind
 `@apply`; isolated artwork geometry remains ordinary CSS.
 
 Site-owned spacing and fixed dimensions use integer steps of `--spacing: .25rem`
-(4px at the default root size). Visible site borders use 4px, or zero when absent.
+(4px at the default root size). Public site borders use 4px, or zero when absent.
 Fluid artwork offsets use CSS `round()` with that same step rather than being
 replaced by fixed desktop coordinates. Full-size anchors, centering, image aspect
 ratios, typography, and third-party player/editor internals remain proportional.
 
 `src/styles/public.css` is emitted as a shared URL for both live public pages and
 sandboxed draft previews. `/style.css` remains an untouched archival asset and is
-not loaded by either. Admin rules target only site-owned classes; never add
+not loaded by either. `src/lib/shared-cms/workspace.css` supplies the admin
+theme and controls. Host rules in `src/styles/admin.css` target the layout; never add
 `.bn-*` / `.mantine-*` overrides, global control rules, or a custom BlockNote theme
 to force the editor onto the site scale. Tailwind needs no BlockNote adapter or
 compatibility switch. The supplied Mantine view remains in use.

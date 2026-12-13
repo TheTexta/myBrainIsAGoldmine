@@ -1,7 +1,7 @@
 # My brain is a goldmine
 
 Mallory's writing and artwork site, built with Astro and Tailwind CSS, with a
-separate browser-based BlockNote publishing editor.
+private BlockNote editor in Dexter’s shared CMS workspace at `/admin`.
 
 [Website](https://my-brain-is-a-goldmine.vercel.app/) ·
 [Recorded activation and acceptance status](docs/publishing.md#current-gate)
@@ -14,6 +14,9 @@ separate browser-based BlockNote publishing editor.
 - Lets authorized editors import original entries, write private drafts, upload
   images, insert Spotify/VideoPress embeds, publish/unpublish, and permanently
   delete unpublished drafts or hidden entries with a named confirmation.
+- **Entries** and **Media** share the workspace header. **Account** opens View
+  site, System/Light/Dark appearance and Sign out. The editor follows the selected
+  appearance; the public post preview uses the site's paper and type.
 - Provides a private **Media** inventory for editor-managed images, with saved
   uses, storage/checksum details and separately confirmed removal of verified
   unused, never-published files. Uncertain/history-dependent files stay protected.
@@ -75,6 +78,10 @@ checks that run on pull requests and pushes to `main`.
   another process may retain that bounded public text, never private data or media.
 - BlockNote JSON, private drafts, and public projections stay separate; server
   checks and site-specific database membership guard editorial actions.
+- `src/lib/shared-cms/` pins the shared React workspace and fonts. Update it
+  through the [release tooling](docs/development.md#shared-editor-workspace).
+  Access requires this site's `mybrain_editors` membership, independent of
+  shared workspace releases.
 - Originals and archival markup are retained. Astro optimizes public stills;
   private previews bypass optimization, and cached public copies may outlive unpublishing.
 - Tailwind v4 omits Preflight, preserving the handmade public presentation and
