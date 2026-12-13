@@ -47,25 +47,24 @@ export default function MediaLibrary({ request, busy, run }: {
                 || !('deleted' in result) || result.deleted !== true) throw new Error('Removal acknowledgement was incomplete.');
             setUploads((current) => current?.map((item) => item.id === upload.id
                 ? { ...item, removal_state: 'deleted', blockedReason: 'Permanently removed; audit retained' } : item) ?? null);
-            setNotice(`Image ${upload.id} permanently removed. Its content-free audit remains.`);
+            setNotice(`Image ${upload.id} permanently removed.`);
             window.requestAnimationFrame(() => refreshButton.current?.focus());
         } catch (failure) {
             setUncertain(upload.id);
-            setError(`${failure instanceof Error ? failure.message : 'Removal could not be confirmed.'} Do not retry. Refresh Media to reconcile its status.`);
+            setError(`${failure instanceof Error ? failure.message : 'Removal could not be confirmed.'} Do not retry. Refresh Media to check.`);
         }
     }
     return <main className="media-library">
         <div className="media-heading"><h2 className="admin-heading">Media</h2>
             <button ref={refreshButton} className="admin-button" disabled={busy} onClick={() => void run(refresh)}>Refresh Media</button></div>
-        <p className="admin-copy">Editor-managed image uploads only. Bundled artwork and external embeds are excluded. Removal never happens when deleting a post.</p>
-        <p className="admin-copy">Only verified unused, never-published files can be removed. Saved uses, active or uncertain jobs, old ownership records and untracked native derivatives keep files protected.</p>
+        <p className="admin-copy">Deleting a post keeps its uploaded images here.</p>
         {error && <p className="admin-message error" role="alert">{error}</p>}
         {notice && <p className="admin-message" role="status">{notice}</p>}
-        {!uploads && !error ? <p role="status">Inspecting editor-managed uploads…</p> : uploads?.length === 0
-            ? <p role="status">No editor-managed uploads. Bundled artwork and external embeds are not part of this library.</p>
+        {!uploads && !error ? <p role="status">Loading images…</p> : uploads?.length === 0
+            ? <p role="status">No images uploaded yet. Artwork and embeds aren’t listed.</p>
             : <ul className="media-inventory">{uploads?.map((upload) => <li key={upload.id}>
-                <h3>Image {upload.id}</h3>
-                <p>{upload.content_type} · {upload.size_bytes.toLocaleString()} bytes · {upload.state} · {upload.removal_state}</p>
+                <h3>Image …{upload.id.slice(-8)}</h3>
+                <p>{upload.content_type} · {upload.size_bytes.toLocaleString()} bytes · {upload.removal_state === 'active' ? upload.state : upload.removal_state}</p>
                 <p>{upload.blockedReason ?? 'Verified unused · never published · no derivatives'}</p>
                 {upload.uses.length > 0 && <ul aria-label="Saved uses">{upload.uses.map((use) => <li key={`${use.source}-${use.id}`}>{use.source}: {use.title || use.id}</li>)}</ul>}
                 <details><summary>Storage details</summary><dl>
@@ -77,14 +76,14 @@ export default function MediaLibrary({ request, busy, run }: {
                     <dt>Revision</dt><dd>{upload.revision}</dd>
                 </dl></details>
                 <div className="media-actions">
-                    {upload.state === 'ready' && upload.removal_state === 'active' && <button className="admin-button" disabled={busy} onClick={() => void run(async () => {
+                    {upload.state === 'ready' && upload.removal_state === 'active' && <button className="admin-button" aria-label={`Inspect image ${upload.id}`} disabled={busy} onClick={() => void run(async () => {
                         const result = await request(`media/${upload.id}`);
                         if (!result || typeof result !== 'object' || !('url' in result) || typeof result.url !== 'string') throw new Error('The private image could not be inspected.');
                         setPreview({ id: upload.id, url: result.url });
-                    })}>Inspect image {upload.id}</button>}
-                    {upload.blockedReason === null && <button className="admin-button" disabled={busy || uncertain === upload.id} onClick={() => {
-                        if (window.confirm(`Permanently remove image “${upload.id}”? This deletes its verified unused original and incoming upload. No derivatives exist for this never-published image. This cannot be undone. A content-free audit remains.`)) void run(() => remove(upload), 'Removing image…');
-                    }}>Remove permanently {upload.id}</button>}
+                    })}>Inspect image</button>}
+                    {upload.blockedReason === null && <button className="admin-button" aria-label={`Remove permanently ${upload.id}`} disabled={busy || uncertain === upload.id} onClick={() => {
+                        if (window.confirm(`Permanently remove image “${upload.id}”?\n\nThis deletes the original and incoming upload. This cannot be undone.`)) void run(() => remove(upload), 'Removing image…');
+                    }}>Remove permanently</button>}
                 </div>
                 {preview?.id === upload.id && <img className="media-preview" src={preview.url} alt={`Private inspection of image ${upload.id}`} />}
             </li>)}</ul>}

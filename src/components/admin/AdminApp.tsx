@@ -109,7 +109,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         try {
             await draft.deletePost();
             setPreview(null); setView('write'); setImportOriginal(false); setInventoryOpen(true);
-            setNotice('Entry permanently deleted. Images and video have not been deleted.');
+            setNotice('Entry permanently deleted.');
             window.requestAnimationFrame(() => window.document.getElementById('new-entry')?.focus());
         } finally { syncDraft(); }
     }
@@ -171,11 +171,11 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                 if (result.error) throw new Error('Sign-in failed. Check your email and password, then try again.');
             });
         }}>
-            <h2 className="admin-heading">Sign in to write</h2><p className="admin-copy">Use your existing Supabase account. Access must be granted specifically for this site.</p>
+            <h2 className="admin-heading">Sign in</h2>
             <label className="admin-label" htmlFor="email">Email</label><input className="admin-input" id="email" name="email" type="email" autoComplete="username" required />
             <label className="admin-label" htmlFor="password">Password</label><input className="admin-input" id="password" name="password" type="password" autoComplete="current-password" required />
             <button className="admin-button" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
-        </form> : !authorized ? <p role="status">{error ? 'Sign out to use a different account, or ask the site owner to check your access.' : 'Checking editorial access…'}</p>
+        </form> : !authorized ? <p role="status">{error ? 'Try another account or ask the site owner for access.' : 'Checking access…'}</p>
             : section === 'media' ? <MediaLibrary request={api} busy={busy} run={run} /> : <div className="workspace">
             <aside className="entry-list" aria-label="Entries" data-collapsed={Boolean(post && !inventoryOpen)}>
                 <div className="entry-list-header"><h2 className="admin-heading">Entries</h2>
@@ -189,7 +189,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                 }}><span>{item.title}</span><small>{item.state === 'legacy' ? 'Original live' : item.state === 'published' ? item.hasUnpublishedChanges ? 'Published · newer draft' : 'Published' : item.state === 'hidden' ? 'Unpublished' : 'Draft'}</small></button></li>)}</ul>
                 </div>
             </aside>
-            <main className="writing-area">{!post ? <div className="editor-empty"><h2 className="admin-heading">Choose an entry, or start a new one.</h2><p className="admin-copy">Save drafts privately, or publish when you are ready. Preview is optional.</p></div> : <>
+            <main className="writing-area">{!post ? <div className="editor-empty"><h2 className="admin-heading">Choose an entry or start a new one.</h2></div> : <>
                 <label className="admin-label" htmlFor="entry-title">Title</label><input className="admin-input" id="entry-title" value={post.title} disabled={busy || deletionUncertain} maxLength={200} onChange={(event) => { draft.change({ title: event.target.value }); syncDraft(); setPreview(null); setView('write'); }} />
                 <div className="publishing-actions">
                     <span role="status">{status}</span>
@@ -197,13 +197,13 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                     <button className="admin-button" disabled={busy || deletionUncertain || uploads > 0 || !canWrite || (!dirty && post.revision > 0)} onClick={() => void run(async () => { await save(); }, 'Saving…')}>Save draft</button>
                     <button className="admin-button primary" disabled={busy || deletionUncertain || uploads > 0 || !canWrite} onClick={() => void run(publish, 'Publishing…')}>{live ? 'Update live post' : 'Publish'}</button>
                     {live && <button className="admin-button unpublish-button" disabled={busy || uploads > 0 || dirty} onClick={() => {
-                        if (window.confirm('Remove this entry from the live site? Your saved draft and images will be retained.')) void run(async () => {
+                        if (window.confirm('Unpublish this entry? Your draft and images will stay saved.')) void run(async () => {
                             await draft.hide(); syncDraft(); setPreview(null); setView('write');
                             setNotice('Unpublished. Your saved draft is retained.');
                         }, 'Unpublishing…');
                     }}>Unpublish</button>}
                     {!live && post.revision > 0 && <button className="admin-button unpublish-button" disabled={busy || deletionUncertain || uploads > 0 || dirty} onClick={() => {
-                        if (window.confirm(`Permanently delete “${post.title}”? This removes its saved draft and any draft history and cannot be undone. Images and video are kept. A content-free publication identity and deletion audit remain.`)) void run(deletePost, 'Deleting…');
+                        if (window.confirm(`Permanently delete “${post.title}”?\n\nThis removes the draft and its history and cannot be undone. Images and video are kept.`)) void run(deletePost, 'Deleting…');
                     }}>Delete permanently</button>}
                     </div>
                 </div>
@@ -214,11 +214,11 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                     <button className="admin-button" aria-pressed={view === 'write'} disabled={busy} onClick={() => setView('write')}>Write</button>
                     <button className="admin-button" aria-pressed={view === 'preview'} disabled={busy || uploads > 0 || !canWrite} onClick={() => void run(showPreview, 'Loading preview…')}>Preview</button>
                 </nav>
-                {view === 'write' ? !draft.document && !importOriginal ? <div className="original-notice"><h2 className="admin-heading">{post.state === 'legacy' ? 'The original is still live.' : 'The original is retained.'}</h2><p className="admin-copy">Import it into BlockNote to edit. Importing can simplify galleries, spacing, and formatting; nothing changes publicly until you publish.</p>
+                {view === 'write' ? !draft.document && !importOriginal ? <div className="original-notice"><h2 className="admin-heading">{post.state === 'legacy' ? 'The original is still live.' : 'The original is saved.'}</h2><p className="admin-copy">Importing may change galleries and formatting. Changes stay private until you publish.</p>
                     <button className="admin-button" onClick={() => setImportOriginal(true)}>Import original into BlockNote</button></div> : <Suspense fallback={<p className="admin-copy" role="status">Loading BlockNote…</p>}>
                     <DocumentEditor key={post.id} initialContent={draft.document} legacyHtml={post.legacyHtml} disabled={busy || deletionUncertain} onChange={changed} onError={setError} uploadFile={uploadFile}
                         resolveFileUrl={async (value) => mediaPath.test(value) ? (await api(`media/${value.slice(7)}`)).url : value} />
-                </Suspense> : preview && <section className="preview"><h2 className="admin-heading">Preview</h2><p className="admin-copy">Preview does not save or publish. Return to Write to keep editing, or publish directly above.</p>
+                </Suspense> : preview && <section className="preview"><h2 className="admin-heading">Preview</h2><p className="admin-copy">Preview does not save or publish.</p>
                     <iframe title="Post preview" sandbox="allow-scripts" srcDoc={preview} /></section>}
             </>}</main>
         </div>}

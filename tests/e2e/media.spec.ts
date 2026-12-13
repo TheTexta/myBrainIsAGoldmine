@@ -22,8 +22,8 @@ test.beforeEach(async ({ page,request }) => {
 });
 test('reports an empty managed-upload inventory without treating bundled art or embeds as uploads',async ({ page }) => {
     await openMedia(page);
-    await expect(page.getByRole('status')).toContainText('No editor-managed uploads');
-    await expect(page.getByText('Bundled artwork and external embeds are not part of this library.')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('No images uploaded yet.');
+    await expect(page.getByRole('status')).toContainText('Artwork and embeds aren’t listed.');
     await expect(page.getByRole('button',{ name:/Remove permanently/ })).toHaveCount(0);
 });
 test('new uploads verify empty keys, track write leases/jobs and expose their sealed metadata',async ({ request }) => {
