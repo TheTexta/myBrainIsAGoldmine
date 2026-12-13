@@ -47,6 +47,11 @@ completion jobs for that identity. The server verifies original bytes against
 size, MIME and SHA-256, inspects the incoming key, removes exactly those owned
 objects and verifies absence. Storage retries are disabled for this destructive
 client. Only the service-role attestation RPC can finalize the removal audit.
+Both existing objects must have fresh ETags before either is deleted. The original
+ETag is pinned from its checksum-verified GET and the incoming ETag from its HEAD;
+each DELETE sends that exact value as `IfMatch`. Missing ETags prevent all deletion.
+A changed version/precondition failure is never retried or downgraded to an
+unconditional removal; partial outcomes remain protected for operator review.
 
 An uncertain/partial storage or database result leaves the row quarantined as
 `deleting`. **Never automatically retry, release the claim, remove the remaining
@@ -70,8 +75,10 @@ automatic orphan sweep or bundled/external-file removal.
 
 ## Migration and activation handoff
 
-Apply `202612120002_mybrain_media_removal.sql` only after the post-deletion
-migration, through the separately approved review/backup/migration procedure.
+Apply `20261213050202_mybrain_media_removal.sql` only after
+`20261213050201_mybrain_delete_posts.sql`, through the separately approved
+review/backup/migration procedure. These unreleased versions were renamed to
+avoid another site's migration-number collisions; their SQL bodies are unchanged.
 All changes are site-local; no shared authorization or Worker changes occur.
 
 **The removal gate defaults closed.** Inspection and new job/ownership tracking
@@ -85,7 +92,8 @@ can be deployed while removal stays disabled. Before separately approving cleanu
 3. Verify real site membership denial, capability expiration, job accounting,
    unused/shared/history protection, storage permissions and derivative boundaries
    on an explicitly approved synthetic acceptance target. Local doubles do not
-   establish real R2 behavior.
+   establish real R2 behavior. Include provider acceptance of conditional DELETE
+   `IfMatch` and rejection of a changed ETag; never substitute unconditional DELETE.
 4. Only with separate owner approval enable
    `mybrain_private.media_removal_control.enabled` for its singleton row. The
    migration intentionally does not do this. The application/ordinary editor
@@ -126,3 +134,17 @@ partial failure without retry. They never contact production or delete real data
   real deletion. Free disk was approximately 2.1 GiB before the final browser run;
   no build output was generated. Only explicitly owned ignored review/log files
   were cleaned; pre-existing ignored products and shared dependencies were left alone.
+
+### Focused follow-up — 2026-12-13
+
+Restored the selected strictly-under-five-minute public text-only outage copy,
+with same-process hide/delete invalidation and documented other-process bounds.
+Private/media denial does not use that copy. Added mandatory pinned `IfMatch`
+on both object deletions, including missing-ETag and changed-version regressions.
+Both unreleased migrations were renumbered as above with byte-identical SQL.
+
+Offline checks: **88 unit tests**, isolated DB/real concurrency suite and **20**
+desktop/mobile loopback checks passed; TypeScript/diff/interface checks passed
+with only the existing beforeunload deprecation hint. No build, install, live
+provider access, deployment or real deletion occurred. About 2.9 GiB was free
+before the no-build browser run.

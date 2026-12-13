@@ -28,7 +28,7 @@
 
 ### Local deletion migration handoff (not deployed)
 
-`supabase/migrations/202612120001_mybrain_delete_posts.sql` follows the existing
+`supabase/migrations/20261213050201_mybrain_delete_posts.sql` follows the existing
 publishing migration. It requires separate target review, backup, approval and
 application before deploying deletion-capable code. No migration or production
 deletion is authorized by a local implementation/check.
@@ -56,12 +56,18 @@ authoritative inventory; a late save acknowledgement cannot re-add a removed
 entry. A network error may mean the deletion committed. Check the saved inventory,
 not the presence of an old editor tab, before deciding what happened.
 
-Deploy the fail-closed feed together with this feature: an older instance's
-five-minute text outage cache could expose deleted writing. Do not roll back to
-that behavior or remove CMS configuration after editorial removals. Existing
-downloads, native image derivatives, private signed image URLs and database
-backups have their existing independent lifetimes; this is not an asset/cache
-purge or backup-erasure operation.
+The owner's selected strictly-under-five-minute public text-only outage fallback
+is retained. A confirmed hide/delete invalidates the copy in the API's process,
+including older in-flight reads; after that, an outage fails closed there until a
+successful new anonymous read. Other processes/deployment functions cannot be
+invalidated by this local mechanism: if they have not observed the withdrawal,
+they may serve the previously public **text only** for strictly less than five
+minutes from their last successful read. Failures never extend that bound.
+This is not cross-process immediate public-text erasure. Private/editor access
+and public media authorization still check live state and never use that copy.
+Do not remove CMS configuration after editorial removals. Existing downloads,
+native image derivatives, private signed image URLs and database backups retain
+their independent lifetimes; this is not an asset/cache or backup purge.
 
 The separate local **Media** inventory/removal implementation has an additional
 migration and a default-closed cleanup gate. See [Media library](media-library.md)
@@ -221,13 +227,15 @@ existing names. After separate approval, a database administrator grants a known
 existing Supabase user membership in `mybrain_editors`. Never put user IDs or
 credentials into seed files or browser configuration.
 
-Once configured, every outage and incomplete/invalid inventory returns HTTP 503
-rather than restoring archival or formerly public writing. Even a warm process
-cannot know whether another process deleted an entry during the outage. Live
-inventory is checked on subsequent requests before reusing rendered documents;
-hidden tombstones suppress original entries. Drafts, private previews and media
-authorization are never cached by this mechanism. Feed HTTP responses remain
-`no-store`; no stale response policy is applied.
+Once configured, cold/expired outage reads and incomplete/invalid inventories
+return HTTP 503 rather than restoring archival entries. A warm process may serve
+only its last successfully read anonymous public text, stripped of media, links
+and attributes, for strictly less than five minutes during an outage. Failures
+never extend the deadline. Successful live reads observe hidden tombstones before
+reusing rendered documents; confirmed hide/delete invalidates the same process's
+copy. Other processes may retain the bounded public text as described above.
+Drafts, private previews and media authorization never use this cache. Feed HTTP
+responses remain `no-store`; no blanket HTTP stale policy is applied.
 Removing all CMS configuration restores the archived original site; **that is not a safe rollback
 after editorial removals**. Roll back code with compatible database/R2 state, and
 retain private/public snapshots before a production switch.

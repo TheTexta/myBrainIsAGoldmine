@@ -1,6 +1,7 @@
 import { legacyEntries, type LegacyEntry } from '../content/legacy';
 import { renderDocument } from './documents';
-import { allRows, InventoryError, publicConfig, supabase } from './server';
+import { allRows, HttpError, InventoryError, publicConfig, supabase } from './server';
+import { feedCopy } from './feed-copy';
 
 interface Publication {
     id: string; legacy_key: string | null; group_index: number | null; position: number;
@@ -8,6 +9,7 @@ interface Publication {
 }
 export interface FeedEntry { id: string; title: string; html: string; legacy: boolean; }
 export interface Feed { groups: FeedEntry[][]; stale: boolean; }
+export const PUBLIC_COPY_MAX_AGE = 5 * 60 * 1000;
 
 export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     const byId = new Map(publications.map((post) => [post.id, post]));
@@ -33,18 +35,27 @@ export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     return [...groups.values()];
 }
 
-export function createFeedLoader(read: () => Promise<Publication[]>) {
-    let snapshot: { signature: string; groups: FeedEntry[][] } | undefined;
+export function createFeedLoader(read: () => Promise<Publication[]>, now = Date.now) {
+    let snapshot: { signature: string; groups: FeedEntry[][]; copy: FeedEntry[][]; checkedAt: number } | undefined;
     let pending: Promise<Feed> | undefined;
+    let generation = 0;
     const refresh = async (): Promise<Feed> => {
+        const checkedAt = now(), started = generation;
         let data: Publication[];
         try { data = await read(); }
         catch (error) {
-            // A different process may have deleted an entry since our last read.
-            // Even text-only outage fallback could resurrect its removed words.
+            if (started !== generation) throw new InventoryError();
+            // Only a successful anonymous projection seeds this text-only copy.
+            // Failed reads never extend its strictly-under-five-minute deadline.
+            const age = snapshot ? now() - snapshot.checkedAt : Infinity;
+            if (error instanceof HttpError && !(error instanceof InventoryError) && error.status === 503 && snapshot && age >= 0 && age < PUBLIC_COPY_MAX_AGE) {
+                return { groups: snapshot.copy, stale: true };
+            }
             snapshot = undefined;
             throw error;
         }
+        // An earlier read must not reseed a copy after confirmed hide/deletion.
+        if (started !== generation) throw new InventoryError();
         if (!legacyEntries.every((entry) => data.some((row) => row.id === entry.id && row.legacy_key === entry.key))) {
             snapshot = undefined;
             throw new InventoryError();
@@ -55,22 +66,30 @@ export function createFeedLoader(read: () => Promise<Publication[]>) {
             // or publish takes effect on the next read, without a media TTL.
             if (signature !== snapshot?.signature) {
                 const groups = assembleFeed(data);
-                snapshot = { signature, groups };
-            }
+                snapshot = { signature, groups, checkedAt, copy: groups.map((group) => group.map((entry) => ({ ...entry, html: feedCopy(entry.html) }))) };
+            } else snapshot.checkedAt = checkedAt;
             return { groups: snapshot.groups, stale: false };
         } catch (error) { snapshot = undefined; throw error; }
     };
-    return async () => {
+    const load = async () => {
         // Coalesce simultaneous public reads, not subsequent authorization checks.
-        pending ??= refresh().finally(() => { pending = undefined; });
+        if (!pending) {
+            const refreshing: Promise<Feed> = refresh().finally(() => { if (pending === refreshing) pending = undefined; });
+            pending = refreshing;
+        }
         // Each response may add origin-specific responsive image markup. Never
         // share mutable response arrays, even between coalesced callers.
         const feed = await pending;
         return { groups: structuredClone(feed.groups), stale: feed.stale };
     };
+    return Object.assign(load, {
+        invalidate() { generation++; snapshot = undefined; pending = undefined; },
+    });
 }
 
 let configured: { scope: string; load: ReturnType<typeof createFeedLoader> } | undefined;
+// Best effort within this process only; other instances retain the bounded copy.
+export function invalidateFeedCopy() { configured?.load.invalidate(); }
 export async function loadFeed(): Promise<Feed> {
     const config = publicConfig();
     if (!config) { configured = undefined; return { groups: assembleFeed(), stale: false }; }

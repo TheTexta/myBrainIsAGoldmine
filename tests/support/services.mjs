@@ -49,6 +49,7 @@ function updateReferences(document, previous, published = false) {
     }
     return true;
 }
+const etag = (object) => `"${createHash('sha256').update(object.bytes).digest('hex')}"`;
 createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1:54329');
     response.setHeader('Access-Control-Allow-Origin', '*');
@@ -85,16 +86,20 @@ createServer(async (request, response) => {
         if (request.method === 'PUT') {
             if (request.headers['if-none-match'] === '*' && objects.has(key)) { response.writeHead(412); response.end(); return; }
             objects.set(key, { bytes, type: request.headers['content-type'] });
-            response.writeHead(200, { ETag: '"test-etag"' }); response.end(); return;
+            response.writeHead(200, { ETag: etag(objects.get(key)) }); response.end(); return;
         }
         if (request.method === 'DELETE') {
+            const object = objects.get(key);
+            if (!object || request.headers['if-match'] !== etag(object)) {
+                response.writeHead(412, { 'Content-Type':'application/xml' }); response.end('<Error><Code>PreconditionFailed</Code></Error>'); return;
+            }
             objects.delete(key); removedKeys.push(key);
             if (removeFailure) { removeFailure = false; return json({ message: 'Response lost after removal' }, 503); }
             response.writeHead(204); response.end(); return;
         }
         const object = objects.get(key);
         if (!object) { response.writeHead(404, { 'Content-Type': 'application/xml' }); response.end('<Error><Code>NoSuchKey</Code></Error>'); return; }
-        response.writeHead(200, { 'Content-Type': object.type, 'Content-Length': object.bytes.length, ETag: '"test-etag"' }); response.end(object.bytes); return;
+        response.writeHead(200, { 'Content-Type': object.type, 'Content-Length': object.bytes.length, ETag: etag(object) }); response.end(object.bytes); return;
     }
     if (url.pathname === '/auth/v1/token') {
         const id = body.email === 'outsider@local.test' ? outsiderId : editorId;

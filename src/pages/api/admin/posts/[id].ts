@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { legacyEntries } from '../../../../content/legacy';
 import { databaseError, endpoint, HttpError, json, readJson, requireEditor } from '../../../../lib/server';
 import { hasUnpublishedChanges } from '../../../../lib/publication-state';
+import { invalidateFeedCopy } from '../../../../lib/feed';
 
 export const prerender = false;
 export const GET: APIRoute = ({ request, params }) => endpoint(async () => {
@@ -28,5 +29,6 @@ export const DELETE: APIRoute = ({ request, params }) => endpoint(async () => {
     });
     if (error?.code === '23514') throw new HttpError(409, 'Unpublish this entry first, then reload its saved version before deleting.');
     databaseError(error);
+    invalidateFeedCopy();
     return json(data);
 });

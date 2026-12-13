@@ -30,8 +30,13 @@ export async function removeManagedObjects(media: Media, client: Pick<S3Client, 
     // Inspect all owned keys before any destructive call. Upload leases have
     // expired and the database claim blocks all completion/reference writers.
     const incoming = await head(media.upload_key);
-    for (const key of [media.object_key, ...(incoming ? [media.upload_key] : [])]) {
-        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    if (!original.ETag?.trim() || (incoming && !incoming.ETag?.trim())) {
+        throw new HttpError(409, 'Object versions could not be pinned. No files were removed; operator review is required.');
+    }
+    const objects = [{ key: media.object_key, etag: original.ETag },
+        ...(incoming ? [{ key: media.upload_key, etag: incoming.ETag! }] : [])];
+    for (const { key, etag } of objects) {
+        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key, IfMatch: etag }));
         if (await head(key)) throw new HttpError(503, 'File removal could not be verified. Do not retry; operator review is required.');
     }
 }

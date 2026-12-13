@@ -138,10 +138,11 @@ repository ruleset needs separate approval.
 - `src/lib/documents.ts` — bounded JSON validation and escaped public rendering.
 - `src/lib/deferred-embeds.ts` / `deferred-embeds-client.ts` — public-only inert
   Spotify/VideoPress presentation and small observer/keyboard activation code.
-- `src/lib/feed.ts` — live anonymous publication reads and in-flight
-  coalescing/render reuse. Outages always fail closed, including warm caches,
-  because another process may have permanently deleted previously public text.
-  It never reads editor drafts or caches media authorization.
+- `src/lib/feed.ts` / `feed-copy.ts` — live anonymous publication reads,
+  coalescing/render reuse and attribute-/media-free public outage text for strictly
+  less than five minutes. Confirmed hide/delete invalidates this process's copy;
+  other processes retain only the bounded public text until expiry or a live read.
+  It never reads editor drafts or caches private/media authorization.
 - `src/components/admin/` / `src/lib/selected-draft.ts` — isolated editor UI,
   draft revisions, acknowledgements, and publication sequencing; documents stay
   outside React render snapshots.

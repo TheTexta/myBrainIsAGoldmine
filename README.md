@@ -69,8 +69,10 @@ checks that run on pull requests and pushes to `main`.
 - Spotify/VideoPress players are inert until within 300px of the viewport or
   explicitly loaded; keyboard controls and no-JavaScript provider links remain.
 - Feed reads share in-flight work and reuse unchanged rendered public documents,
-  but always check live publication state. Outages fail closed, even with a warm
-  cache, so deleted writing cannot return through a stale text fallback.
+  but always check live publication state. During an outage only a previously
+  public text-only copy may survive for strictly less than five minutes since its
+  last successful read. Confirmed hide/delete invalidates the same process's copy;
+  another process may retain that bounded public text, never private data or media.
 - BlockNote JSON, private drafts, and public projections stay separate; server
   checks and site-specific database membership guard editorial actions.
 - Originals and archival markup are retained. Astro optimizes public stills;

@@ -90,6 +90,10 @@ test('requires unpublishing a live original and retains its feed tombstone durin
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Unpublished. Your saved draft' })).toBeVisible();
+    await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: true } });
+    expect((await request.get('/')).status()).toBe(503); // Hide invalidates this process's copy.
+    await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: false } });
+    expect((await request.get('/')).status()).toBe(200); // Reseed so delete invalidation is independently checked.
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Entry permanently deleted' })).toBeVisible();
