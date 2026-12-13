@@ -26,6 +26,10 @@ Saved drafts/hidden entries expose Delete permanently in that secondary-action
 position, with a native named irreversible confirmation. Live entries must first
 be unpublished. Successful deletion returns focus to New entry; an uncertain
 response locks the old editor until authoritative reload.
+An Entries/Media switch exposes the site-local upload inventory separately.
+Media uses the same square, black-and-white controls, with saved uses and storage
+details per item. Removal is a named, separately confirmed action only for
+verified-unused uploads; protected and uncertain items explain why.
 Keep the header compact and touch targets at least 44px; vendor styles are unchanged.
 
 FORM: User-pinned familiar BlockNote editing surface within the incumbent world;

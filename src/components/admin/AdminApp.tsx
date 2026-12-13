@@ -3,6 +3,7 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import { imageTypes, MAX_IMAGE_BYTES, mediaPath } from '../../lib/documents';
 import { createSelectedDraft, type Post } from '../../lib/selected-draft';
 import publicStyles from '../../styles/public.css?url';
+import MediaLibrary from './MediaLibrary';
 
 const DocumentEditor = lazy(() => import('./DocumentEditor'));
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
@@ -24,6 +25,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     const [view, setView] = useState<'write' | 'preview'>('write');
     const [working, setWorking] = useState('');
     const [inventoryOpen, setInventoryOpen] = useState(true);
+    const [section, setSection] = useState<'entries' | 'media'>('entries');
     const acting = useRef(false);
     const focusSelected = useRef(false);
 
@@ -156,6 +158,12 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
             }}>Sign out</button>}</header>
         {error && <div className="admin-message error" role="alert">{error}</div>}
         {notice && <div className="admin-message" role="status">{notice}</div>}
+        {session && authorized && <nav className="admin-sections" aria-label="Publishing sections">
+            <button className="admin-button" aria-pressed={section === 'entries'} disabled={busy || uploads > 0} onClick={() => setSection('entries')}>Entries</button>
+            <button className="admin-button" aria-pressed={section === 'media'} disabled={busy || uploads > 0} onClick={() => {
+                if (canLeave()) { draft.select(null); syncDraft(); setPreview(null); setSection('media'); }
+            }}>Media</button>
+        </nav>}
         {restoring ? <p role="status">Restoring your session…</p> : !session ? <form className="login-form" onSubmit={(event) => {
             event.preventDefault(); const form = new FormData(event.currentTarget);
             void run(async () => {
@@ -167,7 +175,8 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
             <label className="admin-label" htmlFor="email">Email</label><input className="admin-input" id="email" name="email" type="email" autoComplete="username" required />
             <label className="admin-label" htmlFor="password">Password</label><input className="admin-input" id="password" name="password" type="password" autoComplete="current-password" required />
             <button className="admin-button" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
-        </form> : !authorized ? <p role="status">{error ? 'Sign out to use a different account, or ask the site owner to check your access.' : 'Checking editorial access…'}</p> : <div className="workspace">
+        </form> : !authorized ? <p role="status">{error ? 'Sign out to use a different account, or ask the site owner to check your access.' : 'Checking editorial access…'}</p>
+            : section === 'media' ? <MediaLibrary request={api} busy={busy} run={run} /> : <div className="workspace">
             <aside className="entry-list" aria-label="Entries" data-collapsed={Boolean(post && !inventoryOpen)}>
                 <div className="entry-list-header"><h2 className="admin-heading">Entries</h2>
                     {post && <button className="admin-button inventory-toggle" aria-expanded={inventoryOpen} aria-controls="entry-inventory" onClick={() => setInventoryOpen((open) => !open)}>{inventoryOpen ? 'Hide entries' : 'Choose entry'}</button>}</div>

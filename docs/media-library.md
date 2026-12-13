@@ -1,0 +1,128 @@
+# Media library — local implementation, not activated
+
+The authenticated `/admin` **Media** section inventories every row in this site's
+`mybrain_media` upload catalogue. It does not scan or delete bundled artwork,
+repository assets, external images, Spotify/VideoPress embeds, or unregistered
+bucket objects. It never treats “no current public reference” as proof of safety.
+An empty successful inventory explicitly says **No editor-managed uploads**.
+
+No production inventory was read for this implementation. The local protocol
+double starts with zero uploads and the isolated migration has no seeded uploads;
+these are not evidence that production is empty.
+
+## Inspection and removal
+
+Each row includes UUID, MIME type, size, upload/publication/removal state, saved
+draft/publication uses, original/incoming keys, checksum, creation time and
+revision. Explicit image inspection uses a private short-lived read URL, never the
+public optimizer. Deleted rows remain visible as content-free storage audits.
+
+**Remove permanently** appears only for an otherwise verified unused upload:
+
+- Site ownership was established by the byte-verifying server after both newly
+  reserved canonical keys were observed absent. An old/orphaned pre-existing key
+  is not adopted or overwritten. A non-secret endpoint/bucket fingerprint binds
+  that attestation to its storage target; changing configuration cannot authorize
+  removal from another bucket.
+- It is ready, checksum-attested, and has **never** been publicly referenced.
+- Every saved draft and publication document/reference is inspected, including
+  nested images, download/inline links, absolute URLs and encoded UUIDs.
+  This schema has no separate saved draft-history table. Deletion of a post
+  removes its sole working version; private deletion audits contain no document.
+  If history or another reference source is added later, update the guards and
+  coverage tests before enabling cleanup for that schema.
+- No completion job is running or unresolved. Failed/lost completion requests
+  preserve their job record rather than pretending no work remains.
+- The tracked write capability has expired. Its signing date is fixed before
+  the database lease is recorded; a delayed signer cannot extend its lifetime.
+- Keys and checksums are complete/canonical. Malformed/ambiguous saved reference
+  information blocks cleanup rather than relying on an incomplete scan.
+
+A native accessible confirmation identifies the exact image UUID and explains
+irreversibility. The protected same-origin JSON DELETE also verifies the UUID
+confirmation and expected inventory revision. A site-checked RPC obtains the
+same reference lock as all draft/publication writers, rechecks eligibility and
+claims the row. It then prevents new saved references, upload capabilities and
+completion jobs for that identity. The server verifies original bytes against
+size, MIME and SHA-256, inspects the incoming key, removes exactly those owned
+objects and verifies absence. Storage retries are disabled for this destructive
+client. Only the service-role attestation RPC can finalize the removal audit.
+
+An uncertain/partial storage or database result leaves the row quarantined as
+`deleting`. **Never automatically retry, release the claim, remove the remaining
+object or mark it complete.** Refresh reconciles status; unresolved claims/jobs
+need separately approved operator inspection. Other files and shared uses remain
+untouched. Post deletion itself never removes any media.
+
+## Derivative boundary
+
+The dedicated private R2 bucket stores incoming uploads and sealed originals,
+not managed native-image variants. A tracked never-public image has no application
+public/native derivatives: private inspection and draft previews bypass Astro's
+optimizer, and public original reads require a live publication.
+
+Any previously public image is protected indefinitely here because Astro/Vercel
+native derivatives have independent public caches and no complete
+inventory/purge capability in this application. Pre-migration uploads are also
+protected by default because their historical ownership, jobs, capabilities and
+derivatives cannot be reconstructed safely. There is no “force”, guessed purge,
+automatic orphan sweep or bundled/external-file removal.
+
+## Migration and activation handoff
+
+Apply `202612120002_mybrain_media_removal.sql` only after the post-deletion
+migration, through the separately approved review/backup/migration procedure.
+All changes are site-local; no shared authorization or Worker changes occur.
+
+**The removal gate defaults closed.** Inspection and new job/ownership tracking
+can be deployed while removal stays disabled. Before separately approving cleanup:
+
+1. Review target, backup, current schema/reference sources and dedicated bucket
+   ownership. Confirm the credential can inspect/delete only this site's objects.
+2. Deploy compatible upload/job/reference-guard code. Retire/drain all older
+   application instances and deployment URLs that can complete uploads without
+   these job records. Do not mix old byte writers with enabled cleanup.
+3. Verify real site membership denial, capability expiration, job accounting,
+   unused/shared/history protection, storage permissions and derivative boundaries
+   on an explicitly approved synthetic acceptance target. Local doubles do not
+   establish real R2 behavior.
+4. Only with separate owner approval enable
+   `mybrain_private.media_removal_control.enabled` for its singleton row. The
+   migration intentionally does not do this. The application/ordinary editor
+   cannot toggle the gate. Re-disable it before any incompatible rollback.
+
+Never backfill `ownership_verified=true` or `ever_public=false` on old records
+merely because they currently appear unused. Retain jobs, immutable UUID/key
+reservations and audit rows. Native caches, external downloads, previously issued
+private read URLs and database backups retain their independent lifetimes.
+
+## Local evidence commands
+
+- `npm run verify -- --fast`: checks and unit tests; no build/install/live access.
+- `npm run test:db`: all migrations plus disposable PostgreSQL authorization,
+  reference/job/lease tests and real concurrent claim/reference ordering.
+- `MYBRAIN_E2E_DEV=1 MYBRAIN_E2E_PORT=14323 node node_modules/@playwright/test/cli.js test tests/e2e/media.spec.ts tests/e2e/deletion.spec.ts`:
+  no-build desktop/mobile loopback fixtures. Estimate free disk first; outputs
+  remain ignored under `.verify/`, `test-results/` and `.impeccable/review/`.
+
+The synthetic fixtures exercise key-specific byte deletion, cancellation,
+protected uses/unknown history/jobs, authorization/origin/revision denial and
+partial failure without retry. They never contact production or delete real data.
+
+### Recorded local verification — 2026-12-13
+
+- Astro/TypeScript: zero errors/warnings, with the existing deprecated
+  `BeforeUnloadEvent.returnValue` hint.
+- Unit tests: **79 passed** across 14 files.
+- Disposable PostgreSQL: all three migrations, authorization/reference/job/lease
+  assertions, two post save/delete orderings and two media claim/reference
+  orderings passed. The cleanup gate was enabled only in that disposable database.
+- Development-mode Chromium fixtures: **18 passed** across desktop (1440px) and
+  mobile (390px), including existing post-deletion regressions. Fresh screenshots
+  were inspected for both layouts; keyboard confirmation/cancellation, focus
+  restoration and mobile overflow were checked.
+- Mechanical interface detector and `git diff --check`: no findings.
+- No build, install, push, deployment, real Auth/R2 acceptance, production read or
+  real deletion. Free disk was approximately 2.1 GiB before the final browser run;
+  no build output was generated. Only explicitly owned ignored review/log files
+  were cleaned; pre-existing ignored products and shared dependencies were left alone.

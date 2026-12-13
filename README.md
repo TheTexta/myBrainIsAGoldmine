@@ -14,6 +14,9 @@ separate browser-based BlockNote publishing editor.
 - Lets authorized editors import original entries, write private drafts, upload
   images, insert Spotify/VideoPress embeds, publish/unpublish, and permanently
   delete unpublished drafts or hidden entries with a named confirmation.
+- Provides a private **Media** inventory for editor-managed images, with saved
+  uses, storage/checksum details and separately confirmed removal of verified
+  unused, never-published files. Uncertain/history-dependent files stay protected.
 - Uses responsive Astro images and decorative CRT/parallax effects, with
   reduced-motion and media-lifecycle safeguards.
 

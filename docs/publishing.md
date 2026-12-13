@@ -63,6 +63,11 @@ downloads, native image derivatives, private signed image URLs and database
 backups have their existing independent lifetimes; this is not an asset/cache
 purge or backup-erasure operation.
 
+The separate local **Media** inventory/removal implementation has an additional
+migration and a default-closed cleanup gate. See [Media library](media-library.md)
+for ownership, saved-use/job/capability checks, native-derivative protection and
+the required old-instance retirement before any separately approved activation.
+
 Every entry has its own paper container, including the eleven original entries.
 New entries appear above originals; original grouping metadata and archival
 source remain unchanged. The server-rendered feed needs no rebuild to publish
@@ -288,6 +293,9 @@ Supabase token to R2.
     draft previews never enter the optimizer. See `image-improvements.md`.
 
 Incoming, sealed, orphaned, and unpublished objects are **not automatically deleted**.
+The separately gated Media section can explicitly remove only verified unused,
+never-public editor-managed uploads; uncertain or previously public objects stay
+protected. See [the removal boundary and activation handoff](media-library.md).
 Reservations preserve IDs, sizes, keys, and checksums for recovery. If completion
 fails, retain the open draft and reservation; retry the completion endpoint with
 the same ID, or retry the upload. A browser reload does not automatically resume

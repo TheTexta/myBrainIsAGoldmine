@@ -90,6 +90,9 @@ non-local browser requests.
   If the app port is occupied, set `MYBRAIN_E2E_PORT` to an unused local port;
   never stop or reuse an unrelated server. Other suites' fixed-origin assertions
   still require their documented default port.
+  `tests/e2e/media.spec.ts` exercises the separate Media inventory, tracked upload
+  jobs/leases, protected files, named removal and partial-storage failure paths.
+  See [the default-closed Media rollout](media-library.md) before activation.
 - **Rebuild with `npm run build` before using output after browser or adapter
   tests.** Browser builds contain fake public configuration. `test:visual` also
   builds with Supabase disabled; do not mistake it for a configured release build.
