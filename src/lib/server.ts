@@ -27,7 +27,7 @@ export function supabase(token?: string): SupabaseClient {
 export function privilegedSupabase(): SupabaseClient {
     const config = publicConfig();
     const key = import.meta.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!config || !key) throw new HttpError(503, 'Image uploads are not configured yet.');
+    if (!config || !key) throw new HttpError(503, 'Uploads are not configured yet.');
     return createClient(config.url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
@@ -65,7 +65,7 @@ export function databaseError(error: { code?: string } | null) {
     if (!error) return;
     if (error.code === '40001' || error.code === '23505') throw new HttpError(409, 'This draft changed elsewhere. Keep your open text, then reload the saved version before trying again.');
     if (error.code === '42501') throw new HttpError(403, 'Editorial access is required.');
-    if (error.code === '23514') throw new HttpError(400, 'The draft or an image is not ready to publish. Save it and finish uploads first.');
+    if (error.code === '23514') throw new HttpError(400, 'Check the draft and finish uploading images and videos before publishing.');
     if (error.code === 'P0002') throw new HttpError(404, 'Entry not found.');
     throw new HttpError(503, 'The publishing service could not complete that action. Your open draft is unchanged.');
 }
@@ -99,7 +99,8 @@ export async function endpoint(action: () => Promise<Response>): Promise<Respons
     try { return await action(); }
     catch (error) {
         if (error instanceof HttpError) return json({ error: error.message }, error.status);
-        if (error instanceof ZodError || error instanceof DocumentValidationError) return json({ error: 'The document or request is invalid or too large. Check it and try again.' }, 400);
+        if (error instanceof DocumentValidationError) return json({ error: error.message }, 400);
+        if (error instanceof ZodError) return json({ error: 'The document or request is invalid or too large. Check it and try again.' }, 400);
         return json({ error: 'The service is temporarily unavailable. Keep your draft open and try again.' }, 503);
     }
 }

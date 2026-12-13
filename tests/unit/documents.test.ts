@@ -41,6 +41,19 @@ describe('safe public documents', () => {
         expect(html).toContain('<em>one</em>'); expect(html).toContain('nested');
         expect(html).toContain('alt="&lt;photo&gt;"');
     });
+    it('only saves managed videos and keeps private playback signatures out of the public document', () => {
+        const url = '/media/b1710000-0000-4000-8000-000000000099';
+        const signed = 'https://private.example/test.mp4?X-Amz-Signature=test';
+        const document = [{ type: 'quote', children: [{ type: 'video', props: { url, caption: '"><script>' } }] }];
+        expect(renderDocument(document, new Map([[url, signed]]))).toContain(signed);
+        const html = renderDocument(document);
+        expect(html).toContain(`src="${url}"`);
+        expect(html).toContain('aria-label="&quot;&gt;&lt;script&gt;"');
+        expect(html).not.toMatch(/X-Amz|<script>|autoplay/);
+        for (const source of ['', signed, `${url}?token=x`, 'javascript:alert(1)']) {
+            expect(() => parseDocument([{ type: 'video', props: { url: source } }])).toThrow();
+        }
+    });
     it('renders HTTPS signed preview images without sending them through an optimizer', () => {
         const url = 'https://private-bucket.example/originals/image.png?X-Amz-Signature=test-only&X-Amz-Expires=300';
         const html = renderDocument([{ type: 'image', props: { url, caption: 'Private preview' } }]);

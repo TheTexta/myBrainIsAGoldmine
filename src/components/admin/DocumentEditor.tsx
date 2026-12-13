@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
 import { createReactBlockSpec, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
-import { embedUrl } from '../../lib/documents';
+import { embedUrl, imageTypes, videoTypes } from '../../lib/documents';
 import { importLegacyDocument } from '../../lib/import-legacy-document';
 import { Action, Field } from '../../lib/shared-cms/react';
 import '@blocknote/core/fonts/inter.css';
@@ -21,7 +21,7 @@ const schema = BlockNoteSchema.create({ blockSpecs: {
     paragraph: defaultBlockSpecs.paragraph, heading: defaultBlockSpecs.heading,
     bulletListItem: defaultBlockSpecs.bulletListItem, numberedListItem: defaultBlockSpecs.numberedListItem,
     checkListItem: defaultBlockSpecs.checkListItem, quote: defaultBlockSpecs.quote,
-    image: defaultBlockSpecs.image, divider: defaultBlockSpecs.divider, embed: createEmbed(),
+    image: defaultBlockSpecs.image, video: defaultBlockSpecs.video, divider: defaultBlockSpecs.divider, embed: createEmbed(),
 } });
 
 interface Props {
@@ -76,20 +76,23 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
 
     return <>
         <details className="editor-tools" ref={tools}>
-        <summary>Images and embeds</summary>
-        <p className="admin-copy">Describe each image in its caption.</p>
-        <Field label="Upload image">
-            <input id="image-upload" type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={disabled || importing} onChange={async (event) => {
+        <summary>Images, videos and embeds</summary>
+        <p className="admin-copy">Images up to 20 MiB. Videos up to 100 MiB: MP4 (H.264) or WebM (VP8 or VP9).</p>
+        <div className="upload-fields">
+        {(['image', 'video'] as const).map(type => <Field key={type} label={`Upload ${type}`}>
+            <input id={`${type}-upload`} type="file" accept={(type === 'image' ? imageTypes : videoTypes).join(',')} disabled={disabled || importing} onChange={async (event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
                 if (!file) return;
+                if (!file.type.startsWith(`${type}/`)) { onError(`Choose ${type === 'video' ? 'a video' : 'an image'} file.`); return; }
                 try {
                     const url = await uploadFile(file);
-                    editor.insertBlocks([{ type: 'image', props: { url, name: file.name } }], editor.document.at(-1)!, 'after');
+                    editor.insertBlocks([{ type, props: { url, name: file.name } }], editor.document.at(-1)!, 'after');
                     onChange(editor.document);
                 } catch (failure) { onError(failure instanceof Error ? failure.message : 'The upload failed. Try again.'); }
             }} />
-        </Field>
+        </Field>)}
+        </div>
         <form className="embed-form" onSubmit={(event) => {
             event.preventDefault();
             const url = embedUrl(embed);

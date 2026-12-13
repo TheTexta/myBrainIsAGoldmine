@@ -3,7 +3,14 @@ import { imageAlternative } from './content-accessibility';
 
 export const MAX_DOCUMENT_BYTES = 1_048_576;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 export const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+export const videoTypes = ['video/mp4', 'video/webm'] as const;
+export function uploadLimit(type: string) {
+    if (videoTypes.some(value => value === type)) return MAX_VIDEO_BYTES;
+    if (imageTypes.some(value => value === type)) return MAX_IMAGE_BYTES;
+    return 0;
+}
 export const mediaPath = /^\/media\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
 export class DocumentValidationError extends Error {}
 
@@ -42,14 +49,14 @@ const inline = z.union([text, z.object({ type: z.literal('link'), href: z.string
 export type Inline = z.infer<typeof inline>;
 export interface DocumentBlock {
     id?: string;
-    type: 'paragraph' | 'heading' | 'bulletListItem' | 'numberedListItem' | 'checkListItem' | 'quote' | 'image' | 'embed' | 'divider';
+    type: 'paragraph' | 'heading' | 'bulletListItem' | 'numberedListItem' | 'checkListItem' | 'quote' | 'image' | 'video' | 'embed' | 'divider';
     props: Record<string, string | number | boolean | undefined>;
     content?: Inline[];
     children: DocumentBlock[];
 }
 const block: z.ZodType<DocumentBlock> = z.lazy(() => z.object({
     id: z.string().max(100).optional(),
-    type: z.enum(['paragraph', 'heading', 'bulletListItem', 'numberedListItem', 'checkListItem', 'quote', 'image', 'embed', 'divider']),
+    type: z.enum(['paragraph', 'heading', 'bulletListItem', 'numberedListItem', 'checkListItem', 'quote', 'image', 'video', 'embed', 'divider']),
     props: z.record(z.string().max(64), z.union([z.string().max(4096), z.number(), z.boolean(), z.undefined()])).default({}),
     content: z.array(inline).max(5000).optional(),
     children: z.array(block).max(5000).default([]),
@@ -64,6 +71,9 @@ export function parseDocument(input: unknown): DocumentBlock[] {
         if (!Array.isArray(nodes) || depth > 12) throw new DocumentValidationError('Invalid document nesting.');
         for (const node of nodes) {
             if (++count > 5000 || !node || typeof node !== 'object') throw new DocumentValidationError('Invalid document.');
+            if (node.type === 'video' && (typeof node.props?.url !== 'string' || !mediaPath.test(node.props.url))) {
+                throw new DocumentValidationError('Upload a video or remove the empty video block. For VideoPress links, use Insert embed.');
+            }
             if ('children' in node && node.children !== undefined) visit(node.children, depth + 1);
         }
     };
@@ -100,7 +110,7 @@ function renderInline(items: Inline[] = []): string {
 }
 
 // No HTML from an editor/client is trusted. Only these escaped semantic tags ship.
-export function renderDocument(input: unknown): string {
+export function renderDocument(input: unknown, previewUrls?: ReadonlyMap<string, string>): string {
     const render = (blocks: DocumentBlock[]): string => {
         let output = '';
         for (let index = 0; index < blocks.length; index++) {
@@ -108,13 +118,18 @@ export function renderDocument(input: unknown): string {
             const content = renderInline(block.content);
             const children = block.children.length ? render(block.children) : '';
             const align = ['left', 'center', 'right', 'justify'].includes(String(block.props.textAlignment)) ? String(block.props.textAlignment) : 'left';
-            if (block.type === 'image') {
-                const url = safeUrl(String(block.props.url ?? ''), true);
+            if (block.type === 'image' || block.type === 'video') {
+                const source = String(block.props.url ?? '');
+                const url = previewUrls?.get(source) ?? safeUrl(source, true);
                 const width = Number(block.props.previewWidth);
                 const sizing = Number.isFinite(width) && width > 0 ? ` style="width:min(90%,${Math.min(Math.round(width), 2000)}px)"` : '';
+                const label = escape(String(block.props.caption || block.props.name || (block.type === 'video' ? 'Video' : 'Image')));
+                const caption = block.props.caption ? `<p>${escape(String(block.props.caption))}</p>` : '';
                 if (url) output += block.props.showPreview === false
-                    ? `<p><a class="prose-link" href="${escape(url)}">${escape(String(block.props.caption || block.props.name || 'Image'))}</a></p>`
-                    : `<div class="published-image"><img src="${escape(url)}" alt="${escape(imageAlternative(url, String(block.props.caption || block.props.name || '')))}"${sizing}>${block.props.caption ? `<p>${escape(String(block.props.caption))}</p>` : ''}</div>`;
+                    ? `<p><a class="prose-link" href="${escape(url)}">${label}</a></p>`
+                    : block.type === 'video'
+                        ? `<div class="published-video"><video controls playsinline preload="none" aria-label="${label}" src="${escape(url)}"${sizing}></video>${caption}</div>`
+                        : `<div class="published-image"><img src="${escape(url)}" alt="${escape(imageAlternative(url, String(block.props.caption || block.props.name || '')))}"${sizing}>${caption}</div>`;
                 output += children;
             } else if (block.type === 'embed') {
                 const url = embedUrl(String(block.props.url ?? ''));

@@ -7,7 +7,7 @@
 2. Create an entry, or choose **Import original into BlockNote** for an existing
    one. Import can simplify galleries/spacing. The original stays public until
    an edited replacement is deliberately published.
-3. Write, upload images, or insert Spotify/VideoPress embeds. **Save draft** is
+3. Write, upload images or videos, or insert Spotify/VideoPress embeds. **Save draft** is
    explicit and private. Status distinguishes unsaved changes, a newer saved
    draft, and the currently live version.
 4. **Publish** / **Update live post** saves current edits when necessary, then
@@ -267,9 +267,28 @@ retain private/public snapshots before a production switch.
   by the lossy editor import until an editor deliberately publishes the saved
   replacement. Publish/Update saves latest edits first; Preview remains optional.
 - Preview HTML runs in a sandboxed iframe without same-origin privileges. Draft
-  image reads use short-lived signed capabilities; do not share preview URLs.
+  image and video reads use short-lived signed capabilities; do not share preview URLs.
   It is a content preview using the public renderer and Tinos font, not a full
   homepage/shell or multi-entry grouping simulation.
+
+## Video posts
+
+Open **Images, videos and embeds → Upload video**. Choose MP4 (H.264 with
+optional AAC audio) or WebM (VP8/VP9 with optional Opus or Vorbis), up to
+100 MiB. Use MP4 for the widest browser support. The original plays directly,
+without transcoding. Add a descriptive caption in BlockNote. **Preview** plays
+the private clip; reopen Preview if its five-minute playback link expires.
+Public players use native inline controls and `preload="none"`.
+
+Before release, verify the database target and backup and apply
+`supabase/migrations/20261213050203_mybrain_video.sql` after the Media migration.
+It preserves the image limit and existing grants. Only matching, ready media in
+image/video blocks, including nested blocks, grants new public access.
+Each full or single-byte-range request checks current publication before reading
+R2. No public bucket or new credentials are required. Verify private playback,
+public seeking and withdrawal with an approved clip before accepting rollout.
+Once video documents exist, keep a video-aware reader during rollback: an
+older renderer cannot parse those posts. Preserve originals and saved documents.
 
 ## Private R2 uploads
 
@@ -285,9 +304,10 @@ Supabase token to R2.
 
 1. Authenticate and reserve an ID in the database.
 2. Upload the original to private `incoming/<uuid>`.
-3. Completion checks the declared size (maximum 20 MB), JPEG/PNG/GIF/WebP signature,
-   image metadata and maximum 100 million total pixels, including GIF frames.
-   SVG and non-image uploads are rejected.
+3. Completion checks the declared byte count. JPEG/PNG/GIF/WebP images are limited
+   to 20 MiB, with signature, metadata and 100 million total pixel checks including
+   GIF frames. For videos the server checks the container, primary codecs, dimensions
+   and a video keyframe before sealing. SVG and unsupported formats are rejected.
 4. Seal those bytes at `originals/<uuid>.<extension>` with a create-only write.
    Read back and verify SHA-256 before marking the reservation ready.
 5. An old signed PUT can only change the incoming object, never the sealed original.
@@ -302,7 +322,7 @@ Supabase token to R2.
 
 Incoming, sealed, orphaned, and unpublished objects are **not automatically deleted**.
 The separately gated Media section can explicitly remove only verified unused,
-never-public editor-managed uploads; uncertain or previously public objects stay
+never-public editor-managed images; videos, uncertain or previously public objects stay
 protected. See [the removal boundary and activation handoff](media-library.md).
 Reservations preserve IDs, sizes, keys, and checksums for recovery. If completion
 fails, retain the open draft and reservation; retry the completion endpoint with

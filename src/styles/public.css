@@ -98,6 +98,7 @@
     .img-stack { @apply absolute mix-blend-screen; transform: translateY(-100%); left: round(nearest, 5%, var(--spacing)); }
     .has-text-align-center { @apply text-center; }
     .embed-spotify { @apply m-4; }
+    .published-video video { @apply block mx-auto my-4 w-full max-w-full h-auto bg-black; max-height: 80vh; }
     .content iframe:is([src^="https://videopress.com/"],[data-embed-src^="https://videopress.com/"]) { @apply box-border border-4 border-solid; height: 316px; }
     .deferred-embed { @apply relative block; }
     .deferred-embed iframe { @apply block; }

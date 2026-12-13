@@ -112,6 +112,11 @@ non-local browser requests.
   `tests/e2e/media.spec.ts` exercises the separate Media inventory, tracked upload
   jobs/leases, protected files, named removal and partial-storage failure paths.
   See [the default-closed Media rollout](media-library.md) before activation.
+- `npm run test:e2e -- tests/e2e/publishing.spec.ts -g video` uses one-second
+  synthetic colour clips (`tests/fixtures/clip.mp4` and `clip.webm`). It checks
+  container validation for both formats and WebM playback, private preview,
+  range responses and withdrawal without requiring a local H.264 decoder.
+  `npm run test:db` checks the matching publication rules against PostgreSQL.
 - **Rebuild with `npm run build` before using output after browser or adapter
   tests.** Browser builds contain fake public configuration. `test:visual` also
   builds with Supabase disabled; do not mistake it for a configured release build.

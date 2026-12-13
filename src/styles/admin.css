@@ -56,8 +56,8 @@ body { margin: 0; }
 .original-notice, .editor-empty { max-width: 65ch; padding-block: 1.5rem; }
 .editor-tools { margin-bottom: 1.5rem; border-bottom: 1px solid var(--cms-rule); }
 .editor-tools > summary, .media-inventory summary { min-height: 2.75rem; cursor: pointer; padding-block: .625rem; }
-.embed-form, .media-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1.5rem; }
-.embed-form .cms-field, .media-filters .cms-field { flex: 1 1 16rem; }
+.upload-fields, .embed-form, .media-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1.5rem; }
+.upload-fields .cms-field, .embed-form .cms-field, .media-filters .cms-field { flex: 1 1 16rem; }
 .editor-embed { width: 100%; border: 1px solid var(--cms-rule); padding: 1rem; }
 .editor-embed span { display: block; overflow-wrap: anywhere; font-size: .875rem; }
 .preview { padding-top: 1rem; }

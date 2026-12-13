@@ -7,9 +7,10 @@ interface Upload {
     blockedReason: string | null; uses: { id: string; title: string; source: string }[];
 }
 type Request = (path: string, body?: unknown, method?: 'DELETE') => Promise<unknown>;
-async function imageUrl(request: Request, id: string) {
+const kind = (item: Upload) => item.content_type.startsWith('video/') ? 'video' : 'image';
+async function mediaUrl(request: Request, id: string) {
     const result = await request(`media/${id}`);
-    if (!result || typeof result !== 'object' || !('url' in result) || typeof result.url !== 'string') throw new Error('The private image could not be inspected.');
+    if (!result || typeof result !== 'object' || !('url' in result) || typeof result.url !== 'string') throw new Error('The private file could not be inspected.');
     return result.url;
 }
 
@@ -17,7 +18,7 @@ function Thumbnail({ id, request }: { id: string; request: Request }) {
     const [url, setUrl] = useState<string | null>(null);
     useEffect(() => {
         let active = true;
-        void imageUrl(request, id).then(value => { if (active) setUrl(value); })
+        void mediaUrl(request, id).then(value => { if (active) setUrl(value); })
             .catch(() => { if (active) setUrl(''); });
         return () => { active = false; };
     }, [id, request]);
@@ -84,16 +85,16 @@ export default function MediaLibrary({ request, busy, run }: {
     const search = query.trim().toLowerCase();
     const matches = uploads?.filter(item => !search || [item.id, item.content_type, item.object_key, ...item.uses.map(use => use.title || use.id)]
         .some(value => value.toLowerCase().includes(search))) ?? [];
-    const ready = matches.filter(item => item.state === 'ready' && item.removal_state === 'active');
+    const ready = matches.filter(item => kind(item) === 'image' && item.state === 'ready' && item.removal_state === 'active');
     return <main className="media-library">
         <div className="cms-row"><h1 className="cms-title">Media</h1>
             <button ref={refreshButton} className="cms-action" disabled={busy || (!uploads && !error)} onClick={() => void run(refresh)}>Refresh Media</button></div>
-        <p className="cms-note">Deleting a post keeps its uploaded images here.</p>
+        <p className="cms-note">Deleting a post keeps its images and videos here.</p>
         {error && <Notice error>{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
         {uploads && uploads.length > 0 && <>
             <div className="media-filters">
-                <Field label="Find an image"><input type="search" value={query} placeholder="Entry title, image ID or type"
+                <Field label="Find media"><input type="search" value={query} placeholder="Entry title, file ID or type"
                     onChange={event => { setQuery(event.target.value); setLimit(0); setPreview(null); }} /></Field>
                 {ready.length > 0 && <Action aria-expanded={limit > 0} onClick={() => setLimit(limit ? 0 : 8)}>
                     {limit ? 'Hide previews' : 'Show previews'}
@@ -105,14 +106,14 @@ export default function MediaLibrary({ request, busy, run }: {
                 </ImageGallery>
                 {ready.length > limit && <Action onClick={() => setLimit(limit + 8)}>Show more previews</Action>}
             </>}
-            {!matches.length && <p role="status">No images match your search.</p>}
+            {!matches.length && <p role="status">No files match your search.</p>}
         </>}
-        {!uploads && !error ? <p role="status">Loading images…</p> : uploads?.length === 0
-            ? <p role="status">No images uploaded yet. Artwork and embeds aren’t listed.</p>
-            : <ul className="media-inventory">{matches.map((upload) => <li className="cms-entry" id={`image-${upload.id}`} tabIndex={-1} key={upload.id}>
-                <h2>Image …{upload.id.slice(-8)}</h2>
+        {!uploads && !error ? <p role="status">Loading media…</p> : uploads?.length === 0
+            ? <p role="status">No files uploaded yet. Artwork and embeds aren’t listed.</p>
+            : <ul className="media-inventory">{matches.map((upload) => <li className="cms-entry" id={`${kind(upload)}-${upload.id}`} tabIndex={-1} key={upload.id}>
+                <h2>{kind(upload) === 'video' ? 'Video' : 'Image'} …{upload.id.slice(-8)}</h2>
                 <p>{upload.content_type} · {upload.size_bytes.toLocaleString()} bytes · {upload.removal_state === 'active' ? upload.state : upload.removal_state}</p>
-                <p>{upload.blockedReason ?? 'Verified unused · never published · no derivatives'}</p>
+                <p>{kind(upload) === 'video' ? 'Video removal is unavailable.' : upload.blockedReason ?? 'Verified unused · never published · no derivatives'}</p>
                 {upload.uses.length > 0 && <ul aria-label="Saved uses">{upload.uses.map((use) => <li key={`${use.source}-${use.id}`}>{use.source}: {use.title || use.id}</li>)}</ul>}
                 <details><summary>Storage details</summary><dl>
                     <dt>Upload ID</dt><dd>{upload.id}</dd>
@@ -123,13 +124,15 @@ export default function MediaLibrary({ request, busy, run }: {
                     <dt>Revision</dt><dd>{upload.revision}</dd>
                 </dl></details>
                 <div className="cms-actions">
-                    {upload.state === 'ready' && upload.removal_state === 'active' && <Action aria-label={`Inspect image ${upload.id}`} disabled={busy} onClick={() => void run(async () => {
-                        setPreview({ id: upload.id, url: await imageUrl(request, upload.id) });
-                    })}>Inspect image</Action>}
-                    {upload.blockedReason === null && <Action tone="danger" aria-label={`Remove permanently ${upload.id}`} disabled={busy || uncertain !== null}
+                    {upload.state === 'ready' && upload.removal_state === 'active' && <Action aria-label={`Inspect ${kind(upload)} ${upload.id}`} disabled={busy} onClick={() => void run(async () => {
+                        setPreview({ id: upload.id, url: await mediaUrl(request, upload.id) });
+                    })}>Inspect {kind(upload)}</Action>}
+                    {kind(upload) === 'image' && upload.blockedReason === null && <Action tone="danger" aria-label={`Remove permanently ${upload.id}`} disabled={busy || uncertain !== null}
                         onClick={event => setReview({ upload, trigger: event.currentTarget })}>Remove permanently</Action>}
                 </div>
-                {preview?.id === upload.id && <img className="media-preview" referrerPolicy="no-referrer" src={preview.url} alt={`Private inspection of image ${upload.id}`} />}
+                {preview?.id === upload.id && (kind(upload) === 'video'
+                    ? <video className="media-preview" controls playsInline preload="metadata" src={preview.url} aria-label={`Private inspection of video ${upload.id}`} />
+                    : <img className="media-preview" referrerPolicy="no-referrer" src={preview.url} alt={`Private inspection of image ${upload.id}`} />)}
             </li>)}</ul>}
         {review && <Review title={`Permanently remove image “${review.upload.id}”?`} confirm="Remove permanently" destructive busy={busy}
             onCancel={() => { setReview(null); requestAnimationFrame(() => review.trigger.focus()); }}

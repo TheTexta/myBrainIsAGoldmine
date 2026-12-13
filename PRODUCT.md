@@ -10,13 +10,13 @@ web
 
 The public site presents Mallory's writing, artwork, photographs, and music/video
 embeds. Authorized editors need to edit existing writing, create entries, save
-drafts, upload images, preview, and publish through BlockNote in the browser.
+drafts, upload images and videos, preview, and publish through BlockNote in the browser.
 
 ## Stack
 
 Astro and Tailwind v4, with a browser-only React/BlockNote editor in Dexter’s
 shared CMS workspace. Supabase provides shared
-identity and site-isolated database permissions. New image originals use private
+identity and site-isolated database permissions. New image and video originals use private
 R2 storage. Production activation is a separate approval gate.
 
 ## Capabilities and constraints

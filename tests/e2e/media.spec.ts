@@ -22,7 +22,7 @@ test.beforeEach(async ({ page,request }) => {
 });
 test('reports an empty managed-upload inventory without treating bundled art or embeds as uploads',async ({ page }) => {
     await openMedia(page);
-    await expect(page.getByRole('status')).toContainText('No images uploaded yet.');
+    await expect(page.getByRole('status')).toContainText('No files uploaded yet.');
     await expect(page.getByRole('status')).toContainText('Artwork and embeds aren’t listed.');
     await expect(page.getByRole('button',{ name:/Remove permanently/ })).toHaveCount(0);
 });
@@ -49,14 +49,14 @@ test('inspects all managed uploads and removes only a confirmed verified-unused 
     await expect(page.getByText('An upload job is running or has an uncertain outcome',{ exact:true })).toBeVisible();
     await expect(page.getByText('Previously published; native derivatives cannot be verified or purged here',{ exact:true })).toBeVisible();
     await expect(page.getByRole('button',{ name:/^Remove permanently / })).toHaveCount(1);
-    await page.getByLabel('Find an image').fill(safe);
+    await page.getByLabel('Find media').fill(safe);
     await expect(page.getByRole('heading',{ name:/^Image / })).toHaveCount(1);
     await page.getByRole('button', { name:'Show previews' }).click();
     const tile = page.getByRole('link', { name:`Image details ${safe}` });
     await expect(tile.locator('img')).toHaveAttribute('src', /^http:\/\/127\.0\.0\.1:54329\/r2\//);
     await tile.click();
     await expect(page.locator(`#image-${safe}`)).toBeFocused();
-    await page.getByLabel('Find an image').clear();
+    await page.getByLabel('Find media').clear();
     await page.getByRole('button',{ name:`Inspect image ${safe}`,exact:true }).click();
     await expect(page.getByAltText(`Private inspection of image ${safe}`)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);

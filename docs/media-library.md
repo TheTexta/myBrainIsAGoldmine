@@ -4,7 +4,7 @@ The authenticated `/admin` **Media** section inventories every row in this site'
 `mybrain_media` upload catalogue. It does not scan or delete bundled artwork,
 repository assets, external images, Spotify/VideoPress embeds, or unregistered
 bucket objects. It never treats “no current public reference” as proof of safety.
-An empty successful inventory explicitly says **No images uploaded yet**.
+An empty successful inventory explicitly says **No files uploaded yet**.
 
 No production inventory was read for this implementation. The local protocol
 double starts with zero uploads and the isolated migration has no seeded uploads;
@@ -14,13 +14,13 @@ these are not evidence that production is empty.
 
 Each row includes UUID, MIME type, size, upload/publication/removal state, saved
 draft/publication uses, original/incoming keys, checksum, creation time and
-revision. Explicit image inspection uses a private short-lived read URL, never the
-public optimizer. Search by entry title, image ID, object key or type. **Show
-previews** requests up to eight ready, active originals at a time through the
+revision. **Inspect image** and **Inspect video** use a private short-lived read URL,
+never the public optimizer. Search by entry title, file ID, object key or type.
+Video playback is opt-in. **Show previews** requests up to eight ready, active images at a time through the
 same authenticated endpoint. Select a thumbnail to reach its inventory row.
 Deleted rows remain visible as content-free storage audits.
 
-**Remove permanently** appears only for an otherwise verified unused upload:
+Videos are inspection-only. **Remove permanently** appears only for an otherwise verified unused image:
 
 - Site ownership was established by the byte-verifying server after both newly
   reserved canonical keys were observed absent. An old/orphaned pre-existing key

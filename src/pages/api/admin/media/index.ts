@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { imageTypes, MAX_IMAGE_BYTES } from '../../../../lib/documents';
+import { uploadLimit } from '../../../../lib/documents';
 import { uploadUrl, type Media } from '../../../../lib/media-server';
 import { databaseError, endpoint, json, readJson, requireEditor } from '../../../../lib/server';
 
@@ -12,7 +12,8 @@ export const GET: APIRoute = ({ request }) => endpoint(async () => {
     databaseError(error);
     return json(data);
 });
-const input = z.object({ size: z.number().int().min(1).max(MAX_IMAGE_BYTES), type: z.enum(imageTypes) });
+const input = z.object({ size: z.number().int().positive(), type: z.string() })
+    .refine(({ size, type }) => size <= uploadLimit(type));
 export const POST: APIRoute = ({ request }) => endpoint(async () => {
     const client = await requireEditor(request);
     const body = input.parse(await readJson(request, 4096));

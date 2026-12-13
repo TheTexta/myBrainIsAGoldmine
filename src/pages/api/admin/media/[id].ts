@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { completeUpload, getMedia, privateImageUrl, storage, type Media } from '../../../../lib/media-server';
+import { completeUpload, getMedia, privateMediaUrl, storage, type Media } from '../../../../lib/media-server';
 import { removeManagedObjects } from '../../../../lib/media-removal';
 import { databaseError, endpoint, HttpError, json, privilegedSupabase, readJson, requireEditor } from '../../../../lib/server';
 
@@ -9,7 +9,7 @@ export const prerender = false;
 export const GET: APIRoute = ({ request, params }) => endpoint(async () => {
     const client = await requireEditor(request);
     const id = z.uuid().parse(params.id);
-    return json({ url: await privateImageUrl(client, `/media/${id}`) });
+    return json({ url: await privateMediaUrl(client, `/media/${id}`) });
 });
 export const POST: APIRoute = ({ request, params }) => endpoint(async () => {
     const client = await requireEditor(request);

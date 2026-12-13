@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
-import { imageTypes, MAX_IMAGE_BYTES, mediaPath } from '../../lib/documents';
+import { mediaPath, uploadLimit } from '../../lib/documents';
 import { createSelectedDraft, type Post } from '../../lib/selected-draft';
 import { Action, Field, Notice, Review, Transfer, Workspace } from '../../lib/shared-cms/react';
 import type { Stage } from '../../lib/shared-cms/core';
@@ -128,7 +128,11 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     }
 
     async function uploadFile(file: File): Promise<string> {
-        if (!(imageTypes as readonly string[]).includes(file.type) || !file.size || file.size > MAX_IMAGE_BYTES) throw new Error('Choose a JPEG, PNG, GIF, or WebP image up to 20 MB.');
+        if (!file.size || file.size > uploadLimit(file.type)) {
+            const message = 'Choose a JPEG, PNG, GIF or WebP up to 20 MiB, or MP4 or WebM up to 100 MiB.';
+            setError(message);
+            throw new Error(message);
+        }
         const id = crypto.randomUUID();
         const stage = (stage: Stage) => setTransfers(items => items.map(item => item.id === id ? { ...item, stage } : item));
         setTransfers(items => [...items, { id, name: file.name, stage: 'preparing' }]); setError('');
@@ -151,7 +155,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
 
     const live = post?.state === 'published' || post?.state === 'legacy';
     const canWrite = Boolean(post?.title.trim() && draft.document);
-    const status = working || (uploads ? `Uploading ${uploads} image${uploads === 1 ? '' : 's'}…` : dirty ? 'Unsaved changes'
+    const status = working || (uploads ? `Uploading ${uploads} file${uploads === 1 ? '' : 's'}…` : dirty ? 'Unsaved changes'
         : post?.state === 'published' ? post.hasUnpublishedChanges ? 'Draft saved · changes not published' : 'Live · all changes published'
         : post?.state === 'legacy' ? post.revision ? 'Original live · draft saved' : 'Original live'
         : post?.state === 'hidden' ? 'Unpublished · draft retained' : post?.revision ? 'Draft saved · not on site' : 'Not saved yet');
@@ -223,7 +227,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                             setNotice('Unpublished. Your saved draft is retained.');
                         }, 'Unpublishing…');
                     }}>
-                    <p>{review.action === 'delete' ? 'This removes the draft and its history and cannot be undone. Images and video are kept.' : 'Your draft and images will stay saved.'}</p>
+                    <p>{review.action === 'delete' ? 'This removes the draft and its history and cannot be undone. Images and video are kept.' : 'Your draft and uploads will stay saved.'}</p>
                 </Review>}
                 {live && dirty && <p className="cms-note">Save your draft before unpublishing.</p>}
                 {!live && dirty && post.revision > 0 && <p className="cms-note">Save your draft before deleting, or reload to discard unsaved changes.</p>}

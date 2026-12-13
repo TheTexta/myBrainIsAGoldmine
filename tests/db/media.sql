@@ -82,4 +82,37 @@ select pg_temp.expect_error($q$select public.mybrain_finish_media_delete('777777
 select public.mybrain_finish_media_delete('77777777-7777-4777-8777-777777777777','44444444-4444-4444-8444-444444444444');
 reset role;
 select pg_temp.assert_true((select removal_state='deleted' and deleted_at is not null and deleted_by='11111111-1111-4111-8111-111111111111' and sha256=repeat('a',64) from public.mybrain_media where id='77777777-7777-4777-8777-777777777777'), 'removal audit and original identity retained');
+-- Nested videos are private until explicitly published as matching, ready media.
+set role authenticated;
+set request.jwt.claim.sub='22222222-2222-4222-8222-222222222222';
+select pg_temp.expect_error($q$select public.mybrain_reserve_media(gen_random_uuid(),10,'video/mp4')$q$, '42501');
+set request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+select pg_temp.expect_error($q$select public.mybrain_reserve_media(gen_random_uuid(),104857601,'video/webm')$q$, '23514');
+select pg_temp.expect_error($q$select public.mybrain_reserve_media(gen_random_uuid(),20971521,'image/png')$q$, '23514');
+select pg_temp.expect_error($q$select public.mybrain_reserve_media(gen_random_uuid(),10,'video/quicktime')$q$, '23514');
+select public.mybrain_reserve_media('33333333-1234-4333-8333-333333333333',104857600,'video/mp4');
+select pg_temp.expect_error($q$select public.mybrain_save_draft(gen_random_uuid(),0,'URL','[{"type":"video","props":{"url":"https://example.org/movie.mp4"}}]')$q$, '23514');
+select public.mybrain_save_draft('44444444-1234-4444-8444-444444444444',0,'Film',
+    '[{"type":"paragraph","children":[{"type":"video","props":{"url":"/media/33333333-1234-4333-8333-333333333333"}}]}]');
+select pg_temp.expect_error($q$select public.mybrain_publish('44444444-1234-4444-8444-444444444444',1,'publish')$q$, '23514');
+reset role;
+update public.mybrain_media set state='ready',sha256=repeat('a',64),ownership_verified=true,storage_scope=repeat('b',64),
+    upload_expires_at=now()-interval '1 minute' where id='33333333-1234-4333-8333-333333333333';
+set role anon;
+select pg_temp.assert_true(not exists(select from public.mybrain_public_media('33333333-1234-4333-8333-333333333333')), 'saved video private');
+set role authenticated;
+select public.mybrain_publish('44444444-1234-4444-8444-444444444444',1,'publish');
+set role anon;
+select pg_temp.assert_true((select content_type='video/mp4' and object_key like 'originals/%.mp4' from public.mybrain_public_media('33333333-1234-4333-8333-333333333333')), 'nested video published');
+set role authenticated;
+select public.mybrain_publish('44444444-1234-4444-8444-444444444444',2,'hide');
+select public.mybrain_save_draft('44444444-1234-4444-8444-444444444444',3,'Mismatch',
+    '[{"type":"image","props":{"url":"/media/33333333-1234-4333-8333-333333333333"}}]');
+select pg_temp.expect_error($q$select public.mybrain_publish('44444444-1234-4444-8444-444444444444',4,'publish')$q$, '23514');
+select public.mybrain_save_draft('44444444-1234-4444-8444-444444444444',4,'Unrelated property',
+    '[{"type":"paragraph","props":{"url":"/media/33333333-1234-4333-8333-333333333333"}}]');
+select public.mybrain_publish('44444444-1234-4444-8444-444444444444',5,'publish');
+set role anon;
+select pg_temp.assert_true(not exists(select from public.mybrain_public_media('33333333-1234-4333-8333-333333333333')), 'withdrawn video private despite unrelated property');
+reset role;
 delete from public.mybrain_editors;

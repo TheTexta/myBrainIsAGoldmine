@@ -28,6 +28,7 @@ function uses(id) {
         .concat([...publications.values()].filter((post) => JSON.stringify(post.document).includes(id)).map((post) => ({ id: post.id, title: post.title, source: 'Publication' })));
 }
 function removalReason(row) {
+    if (row.content_type.startsWith('video/')) return 'Video removal is unavailable';
     if (row.removal_state === 'deleted') return 'Permanently removed; audit retained';
     if (row.removal_state !== 'active') return 'Removal incomplete or uncertain; operator review required';
     if (!row.ownership_verified) return 'Ownership and historical derivative information are incomplete';
@@ -99,6 +100,14 @@ createServer(async (request, response) => {
         }
         const object = objects.get(key);
         if (!object) { response.writeHead(404, { 'Content-Type': 'application/xml' }); response.end('<Error><Code>NoSuchKey</Code></Error>'); return; }
+        const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+        if (range) {
+            const start = Number(range[1]), end = Number(range[2] || object.bytes.length - 1);
+            const part = object.bytes.subarray(start, end + 1);
+            response.writeHead(206, { 'Content-Type': object.type, 'Content-Length': part.length,
+                'Content-Range': `bytes ${start}-${end}/${object.bytes.length}`, 'Accept-Ranges': 'bytes', ETag: etag(object) });
+            response.end(part); return;
+        }
         response.writeHead(200, { 'Content-Type': object.type, 'Content-Length': object.bytes.length, ETag: etag(object) }); response.end(object.bytes); return;
     }
     if (url.pathname === '/auth/v1/token') {
@@ -186,7 +195,7 @@ createServer(async (request, response) => {
         return json({ id: post.id, deleted: true });
     }
     if (table === 'mybrain_reserve_media') {
-        const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' }[body.p_type];
+        const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm' }[body.p_type];
         const row = { id: body.p_id, upload_key: `incoming/${body.p_id}`, object_key: `originals/${body.p_id}.${extension}`, content_type: body.p_type, size_bytes: body.p_size, state: 'pending', sha256: null,
             revision: 1, ownership_verified: false, ever_public: false, removal_state: 'active', created_at: timestamp(), upload_expires_at: new Date(Date.now() + 660_000).toISOString() };
         media.set(row.id, row); return json(row);

@@ -12,14 +12,14 @@ private BlockNote editor in Dexter’s shared CMS workspace at `/admin`.
   viewer, and a floating-media gallery.
 - Preserves `/index.html`, `/1.html`, `/12.html`, and `/3.html`.
 - Lets authorized editors import original entries, write private drafts, upload
-  images, insert Spotify/VideoPress embeds, publish/unpublish, and permanently
+  images and MP4/WebM videos, insert Spotify/VideoPress embeds, publish/unpublish, and permanently
   delete unpublished drafts or hidden entries with a named confirmation.
 - **Entries** and **Media** share the workspace header. **Account** opens View
   site, System/Light/Dark appearance and Sign out. The editor follows the selected
   appearance; the public post preview uses the site's paper and type.
-- Provides a private **Media** inventory for editor-managed images, with saved
+- Provides a private **Media** inventory for editor-managed images and videos, with saved
   uses, storage/checksum details and separately confirmed removal of verified
-  unused, never-published files. Uncertain/history-dependent files stay protected.
+  unused, never-published images. Videos and uncertain/history-dependent files stay protected.
 - Uses responsive Astro images and decorative CRT/parallax effects, with
   reduced-motion and media-lifecycle safeguards.
 

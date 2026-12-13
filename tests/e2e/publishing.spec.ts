@@ -72,7 +72,7 @@ test('writes, saves privately, previews, publishes, uploads, and unpublishes', a
 
     const reservationPromise = page.waitForResponse((response) => response.url().endsWith('/api/admin/media') && response.request().method() === 'POST');
     const completionPromise = page.waitForResponse((response) => /\/api\/admin\/media\/[a-f0-9-]+$/.test(response.url()) && response.request().method() === 'POST');
-    await page.getByText('Images and embeds', { exact: true }).click();
+    await page.getByText('Images, videos and embeds', { exact: true }).click();
     await page.getByLabel('Upload image', { exact: true }).setInputFiles('public/assets/favicon/favicon-96x96.png');
     const reservation = await (await reservationPromise).json();
     const completed = await completionPromise;
@@ -109,6 +109,75 @@ test('writes, saves privately, previews, publishes, uploads, and unpublishes', a
     expect(await (await request.get('/')).text()).not.toContain('A new BlockNote entry');
     expect((await request.get(media.url)).status()).toBe(404);
     expect(errors).toEqual([]);
+});
+
+test('video stays private until publication, plays, seeks and loses public access on withdrawal', async ({ page, request }) => {
+    const bytes = await readFile('tests/fixtures/clip.webm');
+    await signIn(page);
+    await page.getByRole('button', { name: 'New entry', exact: true }).click();
+    await page.getByLabel('Title', { exact: true }).fill('A short film');
+    await page.locator('.bn-editor').fill('At the seaside');
+    await page.getByText('Images, videos and embeds', { exact: true }).click();
+    const completion = page.waitForResponse(r => /\/api\/admin\/media\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'POST');
+    await page.getByLabel('Upload video', { exact: true }).setInputFiles('tests/fixtures/clip.webm');
+    const result = await completion;
+    expect(result.status(), await result.text()).toBe(200);
+    const { url } = await result.json();
+    const read = (range: string) => request.get(url, { headers: { Range: range } });
+    await expect(page.locator('.bn-editor video')).toHaveAttribute('src', /X-Amz-Signature/i);
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.getByText('Draft saved · not on site', { exact: true })).toBeVisible();
+    expect((await read('bytes=0-1')).status()).toBe(404);
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    const privateClip = page.frameLocator('iframe[title="Post preview"]').locator('video');
+    await expect(privateClip).toHaveAttribute('src', /X-Amz-Signature/i);
+    await privateClip.evaluate((el: HTMLVideoElement) => el.play());
+    await page.getByRole('button', { name: 'Write', exact: true }).click();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Published. The live site' })).toBeVisible();
+    const reader = await page.context().newPage();
+    await reader.route('**/*', localRequestsOnly);
+    await reader.goto('/');
+    const player = reader.locator('.published-video video');
+    await expect(player).toHaveAttribute('src', url);
+    await expect(player).toHaveAttribute('preload', 'none');
+    await player.evaluate((el: HTMLVideoElement) => el.play());
+    expect(await player.evaluate((el: HTMLVideoElement) => el.videoWidth)).toBe(96);
+    await reader.close();
+    const part = await read('bytes=2-11');
+    expect(part.status()).toBe(206);
+    expect(part.headers()['content-range']).toBe(`bytes 2-11/${bytes.length}`);
+    expect(part.headers()['cache-control']).toContain('no-store');
+    expect(await part.body()).toEqual(bytes.subarray(2, 12));
+    expect(await (await read('bytes=-10')).body()).toEqual(bytes.subarray(-10));
+    expect(await (await read('bytes=20-')).body()).toEqual(bytes.subarray(20));
+    expect((await read(`bytes=${bytes.length}-`)).status()).toBe(416);
+    await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unpublish' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Unpublished. Your saved draft' })).toBeVisible();
+    expect((await read('bytes=0-1')).status()).toBe(404);
+    await page.getByRole('button', { name: 'Media', exact: true }).click();
+    await page.getByLabel('Find media').fill('webm');
+    await expect(page.getByText('Saved draft: A short film')).toBeVisible();
+    await page.getByRole('button', { name: /^Inspect video/ }).click();
+    await expect(page.locator('video.media-preview')).toHaveAttribute('src', /X-Amz-Signature/i);
+    await expect(page.getByRole('button', { name: /Remove permanently/ })).toHaveCount(0);
+});
+
+test('video upload checks the actual container, track and size before sealing', async ({ request, baseURL }) => {
+    const signed = await request.post('http://127.0.0.1:54329/auth/v1/token', { data: { email: 'editor@local.test' } });
+    const { access_token } = await signed.json();
+    const headers = { Authorization: `Bearer ${access_token}`, Origin: baseURL! };
+    const reserve = (size: number) => request.post('/api/admin/media', { headers, data: { size, type: 'video/mp4' } });
+    expect((await reserve(100 * 1024 * 1024 + 1)).status()).toBe(400);
+    const mp4 = await readFile('tests/fixtures/clip.mp4');
+    for (const bytes of [mp4.subarray(0, 32), await readFile('tests/fixtures/clip.webm'), mp4]) {
+        const reservation = await (await reserve(bytes.length)).json();
+        await request.put(reservation.url, { data: bytes, headers: { 'Content-Type': 'video/mp4' } });
+        const complete = await request.post(`/api/admin/media/${reservation.id}`, { headers, data: {} });
+        expect(complete.status()).toBe(bytes === mp4 ? 200 : 400);
+        expect((await request.get(`/media/${reservation.id}`)).status()).toBe(404);
+    }
 });
 
 test('keeps BlockNote typography and geometry independent of site styling', async ({ page }) => {
