@@ -82,6 +82,7 @@ $$;
 
 revoke all on function public.mybrain_save_draft(uuid,bigint,text,jsonb),
     public.mybrain_delete_post(uuid,bigint,text) from public, anon, authenticated;
+revoke all on function public.mybrain_delete_post(uuid,bigint,text) from service_role;
 grant execute on function public.mybrain_save_draft(uuid,bigint,text,jsonb),
     public.mybrain_delete_post(uuid,bigint,text) to authenticated;
 

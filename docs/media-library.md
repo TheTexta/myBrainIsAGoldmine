@@ -1,4 +1,4 @@
-# Media library — local implementation, not activated
+# Media library — inspection with file removal disabled by default
 
 The authenticated `/admin` **Media** section inventories every row in this site's
 `mybrain_media` upload catalogue. It does not scan or delete bundled artwork,
@@ -78,7 +78,7 @@ automatic orphan sweep or bundled/external-file removal.
 Apply `20261213050202_mybrain_media_removal.sql` only after
 `20261213050201_mybrain_delete_posts.sql`, through the separately approved
 review/backup/migration procedure. These unreleased versions were renamed to
-avoid another site's migration-number collisions; their SQL bodies are unchanged.
+avoid another site's migration-number collisions.
 All changes are site-local; no shared authorization or Worker changes occur.
 
 **The removal gate defaults closed.** Inspection and new job/ownership tracking

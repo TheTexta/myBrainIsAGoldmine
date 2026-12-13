@@ -26,12 +26,12 @@
    original archival files are not deleted. Content-free publication identity,
    timestamps and a private deletion audit remain.
 
-### Local deletion migration handoff (not deployed)
+### Permanent deletion migration
 
 `supabase/migrations/20261213050201_mybrain_delete_posts.sql` follows the existing
-publishing migration. It requires separate target review, backup, approval and
-application before deploying deletion-capable code. No migration or production
-deletion is authorized by a local implementation/check.
+publishing migration. Verify the target, backup and ledger before applying it
+and deploy the deletion-capable app only after the migration. The deletion RPC
+is for authenticated site editors, not the service role.
 
 The new RPC runs with the editor's bearer token, checks site membership again
 inside the database, locks the stable identity/draft, and verifies the saved
