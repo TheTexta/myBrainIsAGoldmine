@@ -94,6 +94,8 @@
     .content > :where(h1,h2,h3,h4,h5,h6,p,ul,ol,blockquote):not(:has(img,iframe,video,figure)) { mix-blend-mode: multiply; }
     .content ::selection { @apply bg-black text-white; }
     .content p { @apply my-8; }
+    .content > :where(h1,h2,h3,h4,h5,h6,ul,ol) { @apply mx-4; overflow-wrap: anywhere; }
+    .content > :where(ul,ol) { @apply ps-6; }
     .padding { @apply w-full; }
     .img-stack { @apply absolute mix-blend-screen; transform: translateY(-100%); left: round(nearest, 5%, var(--spacing)); }
     .has-text-align-center { @apply text-center; }

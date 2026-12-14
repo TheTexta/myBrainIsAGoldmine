@@ -40,7 +40,7 @@ test('floats the supplied media across the document without entering posts', asy
             expect(photo.x).toBeGreaterThanOrEqual(0); expect(photo.y).toBeGreaterThanOrEqual(0);
             expect(photo.x + photo.width).toBeLessThanOrEqual(geometry.width + 0.1);
             expect(photo.y + photo.height).toBeLessThanOrEqual(geometry.height + 0.1);
-            for (const post of geometry.posts) expect(photo.x < post.x + post.width + 5.9 && photo.x + photo.width > post.x - 5.9 && photo.y < post.y + post.height + 5.9 && photo.y + photo.height > post.y - 5.9).toBe(false);
+            for (const post of geometry.posts) expect(photo.x < post.x + post.width - 0.1 && photo.x + photo.width > post.x + 0.1 && photo.y < post.y + post.height - 0.1 && photo.y + photo.height > post.y + 0.1).toBe(false);
         }
     };
     await checkGeometry();

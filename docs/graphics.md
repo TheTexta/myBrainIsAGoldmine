@@ -54,7 +54,7 @@ collection. The [Gallery editor](publishing.md#gallery) publishes the current
 collection and its Frontpage subset. Uploaded GIF/video stills are delivered
 through `/gallery-poster/<uuid>` only while the item is in the live selection.
 Homepage placement uses the entire document:
-items bounce off post rectangles with 6px clearance and document edges, and
+items bounce at the visible edges of each paper post and the document, and
 scrolling does not rebase positions. Resize and content-height changes refresh
 collisions. Insufficient gutter space hides items instead of covering writing.
 

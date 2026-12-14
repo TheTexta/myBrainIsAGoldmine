@@ -1,10 +1,9 @@
 export interface FloatRect { x: number; y: number; width: number; height: number; }
 export interface FloatingImage extends FloatRect { vx: number; vy: number; }
 
-const clearance = 6;
 export function overlapsPost(image: FloatRect, post: FloatRect) {
-    return image.x + image.width > post.x - clearance + 0.001 && image.x < post.x + post.width + clearance - 0.001 &&
-        image.y + image.height > post.y - clearance + 0.001 && image.y < post.y + post.height + clearance - 0.001;
+    return image.x + image.width > post.x + 0.001 && image.x < post.x + post.width - 0.001 &&
+        image.y + image.height > post.y + 0.001 && image.y < post.y + post.height - 0.001;
 }
 
 // Resolve against all blocks, so a scroll/resize cannot push a photo out of one
@@ -19,10 +18,10 @@ export function constrainFloat(image: FloatingImage, width: number, height: numb
     const hits = posts.filter((post) => overlapsPost(image, post));
     if (!hits.length) return true;
     const candidates = hits.flatMap((post) => [
-        { x: post.x - image.width - clearance, y: image.y, axis: 'x', direction: -1 },
-        { x: post.x + post.width + clearance, y: image.y, axis: 'x', direction: 1 },
-        { x: image.x, y: post.y - image.height - clearance, axis: 'y', direction: -1 },
-        { x: image.x, y: post.y + post.height + clearance, axis: 'y', direction: 1 },
+        { x: post.x - image.width, y: image.y, axis: 'x', direction: -1 },
+        { x: post.x + post.width, y: image.y, axis: 'x', direction: 1 },
+        { x: image.x, y: post.y - image.height, axis: 'y', direction: -1 },
+        { x: image.x, y: post.y + post.height, axis: 'y', direction: 1 },
     ]).filter((point) => point.x >= 0 && point.x <= maxX && point.y >= 0 && point.y <= maxY &&
         !posts.some((post) => overlapsPost({ ...image, ...point }, post)))
         .sort((a, b) => Math.hypot(a.x - image.x, a.y - image.y) - Math.hypot(b.x - image.x, b.y - image.y));

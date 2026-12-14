@@ -16,7 +16,7 @@ copies are oriented and metadata-stripped; original inputs are not changed.
 
 MOTION: Entire-document coordinates and boundaries, explicitly not the viewport.
 Small photographs drift and reflect off document edges and the rectangles of post
-blocks with 6px clearance. Respect individual post rectangles and their visible
+blocks on contact, with no clearance. Respect individual post rectangles and their visible
 sparkle-filled gaps without passing through writing. Use
 cached geometry refreshed by content/resize observers; scrolling moves the assets
 normally without rebasing them. Preserve aspect ratios and the left-anchored cat.

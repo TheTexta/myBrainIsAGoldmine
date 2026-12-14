@@ -145,8 +145,9 @@ sheet. Panels retain zero outer margins; the transparent parent uses flex center
 the latest local `gap-32` between posts (128px) and `pt-16` before the first (64px). These spaces reveal
 sparkles; the paper variable/background is local to each panel, never the body/feed.
 The owner explicitly kept the later local `p-0` edit: desktop post padding is zero,
-and the existing mobile `px-1` override retains 4px horizontal padding. Parent
-parent spacing remains separate from post margins; paragraph/heading margins are unchanged. The introductory
+and the existing mobile `px-1` override retains 4px horizontal padding.
+Post headings, paragraphs and top-level lists share a 1rem horizontal margin.
+List text uses a further 1.5rem hanging indent for markers. The introductory
 artwork panel retains its different box-sizing/centering, with the owner's local
 padding removal preserved too.
 Shared images normally use 90% width; collage rules remain local.

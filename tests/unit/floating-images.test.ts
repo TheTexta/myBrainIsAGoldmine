@@ -14,19 +14,22 @@ describe('floating image collisions', () => {
         expect([left.x, left.vx, right.x, right.vx]).toEqual([0, 20, 970, -20]);
         expect([top.y, top.vy, bottom.y, bottom.vy]).toEqual([0, 30, 9960, -30]);
     });
-    it('bounces off the left and right edges of a post with clearance', () => {
+    it('crosses the last few pixels before bouncing flush against each side of a post', () => {
         const post = { x: 100, y: 0, width: 200, height: 1000 };
-        const left = particle({ x: 64 }), right = particle({ x: 306, vx: -20 });
+        const left = particle({ x: 68.5 }), right = particle({ x: 301.5, vx: -20 });
+        stepFloat(left, 0.05, 500, 1000, [post]);
+        stepFloat(right, 0.05, 500, 1000, [post]);
+        expect([left.x, left.vx, right.x, right.vx]).toEqual([69.5, 20, 300.5, -20]);
         expect(stepFloat(left, 0.05, 500, 1000, [post])).toBe(true);
         expect(stepFloat(right, 0.05, 500, 1000, [post])).toBe(true);
-        expect([left.x, left.vx, right.x, right.vx]).toEqual([64, -20, 306, 20]);
+        expect([left.x, left.vx, right.x, right.vx]).toEqual([70, -20, 300, 20]);
         expect(overlapsPost(left, post)).toBe(false); expect(overlapsPost(right, post)).toBe(false);
     });
     it('bounces off the top and bottom edges of a post', () => {
         const post = { x: 0, y: 100, width: 500, height: 200 };
-        const top = particle({ y: 54 }), bottom = particle({ y: 306, vy: -30 });
+        const top = particle({ y: 59 }), bottom = particle({ y: 301, vy: -30 });
         stepFloat(top, 0.05, 500, 600, [post]); stepFloat(bottom, 0.05, 500, 600, [post]);
-        expect([top.y, top.vy, bottom.y, bottom.vy]).toEqual([54, -30, 306, 30]);
+        expect([top.y, top.vy, bottom.y, bottom.vy]).toEqual([60, -30, 300, 30]);
     });
     it('does not push an image into an adjacent, zero-margin post', () => {
         const posts = [{ x: 100, y: 0, width: 200, height: 200 }, { x: 100, y: 200, width: 200, height: 200 }];

@@ -90,7 +90,9 @@ test('background and floating-media clicks navigate without hijacking posts or c
     await expect(page).toHaveURL(/\/gallery\/?$/);
     await page.getByRole('link', { name: 'Back to posts', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
-    const picture = await page.locator('[data-floating-image]').first().boundingBox();
+    const firstPhoto = page.locator('[data-floating-image]').first();
+    await expect(firstPhoto).toBeInViewport();
+    const picture = await firstPhoto.boundingBox();
     await page.mouse.click(picture!.x + picture!.width / 2, picture!.y + picture!.height / 2);
     await expect(page).toHaveURL(/\/gallery\/?$/);
     await page.goto('/');
