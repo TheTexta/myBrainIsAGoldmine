@@ -271,6 +271,42 @@ retain private/public snapshots before a production switch.
   It is a content preview using the public renderer and Tinos font, not a full
   homepage/shell or multi-entry grouping simulation.
 
+## Gallery
+
+Open **Gallery** in `/admin`. Select a thumbnail to preview it, toggle **In gallery**
+and **Frontpage**, and describe the image or clip for screen readers. **Frontpage**
+also displays the item behind the homepage posts. Filter the contact sheet by
+placement or missing descriptions. The original 16 items start in both places.
+**Upload media** adds a private file to Media and opens it with **In gallery**
+checked and **Frontpage** off. Existing Media uploads can also be selected.
+
+Use **Apply changes** for each item, then **Save draft** to keep the selection
+private or **Publish gallery** to update both pages together. Up to 100 items
+can be selected. Publishing an empty gallery clears both surfaces. Removing an
+item here does not delete the file or affect posts. Bundled assets remain public
+static files even if omitted from the selection.
+
+Photos and GIFs use the 20 MiB image limit. Gallery videos use the post codecs
+below, up to 100 MiB and **30 seconds**. The server verifies the sealed checksum,
+dimensions and video duration on first selection. GIFs have a first-frame still;
+videos use the frame displayed when first added. The server converts these to
+small WebP posters, kept in the private gallery metadata. Videos loop muted;
+published originals may still contain audio. Offscreen, data-saving and
+reduced-motion behavior follows the original floating collection.
+
+**Activation:** after target and backup approval apply
+`supabase/migrations/202612140001_mybrain_gallery.sql` after the video migration
+and before releasing the app. Verify the original selection, private draft,
+Frontpage subset, media and poster access and withdrawal on an isolated preview.
+No gallery publication means the bundled collection; configured read failures
+omit floats and return a temporary error on `/gallery` rather than restoring
+removed items. The unconfigured local site still shows the originals.
+The gallery and post publication gates are additive: a post can keep a removed
+gallery file public and vice versa. Draft and live gallery uses block removal.
+Before reverting to a pre-gallery reader, withdraw gallery-only uploads by
+publishing an empty selection and account for the old reader displaying the
+original set. Retain the migration and media records.
+
 ## Video posts
 
 Open **Images, videos and embeds → Upload video**. Choose MP4 (H.264 with
@@ -282,8 +318,8 @@ Public players use native inline controls and `preload="none"`.
 
 Before release, verify the database target and backup and apply
 `supabase/migrations/20261213050203_mybrain_video.sql` after the Media migration.
-It preserves the image limit and existing grants. Only matching, ready media in
-image/video blocks, including nested blocks, grants new public access.
+It preserves the image limit and existing grants. Post publication grants public
+access only to matching, ready media in image/video blocks, including nested blocks.
 Each full or single-byte-range request checks current publication before reading
 R2. No public bucket or new credentials are required. Verify private playback,
 public seeking and withdrawal with an approved clip before accepting rollout.

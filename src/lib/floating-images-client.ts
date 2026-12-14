@@ -4,6 +4,7 @@ import { createGalleryImageUpgrades } from './gallery-image-upgrades';
 
 export function mountFloatingImages(layer: HTMLElement) {
     const photos = [...layer.querySelectorAll<HTMLElement>('[data-floating-image]')];
+    if (!photos.length) return () => {};
     const blocks = [...document.querySelectorAll<HTMLElement>('.feed-container > .content')];
     const gallery = layer.dataset.floatingMode === 'gallery';
     const stage = gallery ? layer.closest<HTMLElement>('[data-gallery-stage]')! : null;
@@ -18,9 +19,10 @@ export function mountFloatingImages(layer: HTMLElement) {
     const playback = new WeakMap<HTMLVideoElement, boolean>();
     const particles: FloatingImage[] = photos.map((_, index) => {
         const angle = index / photos.length * Math.PI * 2 + 0.23, speed = 36 + index % 5 * 6;
+        const lane = index % 16;
         return { x: 0, y: 0, width: 0, height: 0,
-            vx: gallery ? Math.cos(angle) * speed : (index % 2 ? -1 : 1) * (12 + index * 2),
-            vy: gallery ? Math.sin(angle) * speed : (index % 3 ? 1 : -1) * (14 + index * 2) };
+            vx: gallery ? Math.cos(angle) * speed : (index % 2 ? -1 : 1) * (12 + lane * 2),
+            vy: gallery ? Math.sin(angle) * speed : (index % 3 ? 1 : -1) * (14 + lane * 2) };
     });
     let width = 0, height = 0;
     let posts: FloatRect[] = [];

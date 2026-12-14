@@ -9,10 +9,12 @@ import { accessiblePostMarkup } from '../lib/content-accessibility';
 import ImageViewer from '../components/ImageViewer.astro';
 import CrtOverlay from '../components/CrtOverlay.astro';
 import FloatingImages from '../components/FloatingImages.astro';
+import { loadGallery } from '../lib/gallery';
 import { postPaperUrl } from '../lib/images/paper';
 import { deferEmbeds } from '../lib/deferred-embeds';
 
 export const prerender = false;
+const gallery = loadGallery();
 let groups: FeedEntry[][] = [];
 let unavailable = false;
 let stale = false;
@@ -27,7 +29,7 @@ const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
 
 <SiteLayout title="U wanna steal my swag 101" bodyClass="reading-page">
     <CrtOverlay />
-    <FloatingImages />
+    <FloatingImages items={await gallery} />
     <SiteHeader interactive />
     <a href="/gallery" class="gallery-entry-link" data-ui>Gallery</a>
     <div class="site-container feed-container">

@@ -6,6 +6,7 @@ import { Action, Field, Notice, Review, Transfer, Workspace } from '../../lib/sh
 import type { Stage } from '../../lib/shared-cms/core';
 import publicStyles from '../../styles/public.css?url';
 import MediaLibrary from './MediaLibrary';
+import GalleryEditor from './GalleryEditor';
 
 const DocumentEditor = lazy(() => import('./DocumentEditor'));
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
@@ -26,7 +27,8 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     const [view, setView] = useState<'write' | 'preview'>('write');
     const [working, setWorking] = useState('');
     const [inventoryOpen, setInventoryOpen] = useState(true);
-    const [section, setSection] = useState<'entries' | 'media'>('entries');
+    const [section, setSection] = useState<'entries' | 'media' | 'gallery'>('entries');
+    const [galleryDirty, setGalleryDirty] = useState(false);
     const acting = useRef(false);
     const focusSelected = useRef(false);
 
@@ -69,11 +71,11 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     }, [session?.user.id]);
 
     useEffect(() => {
-        if (!dirty && !uploads) return;
+        if (!dirty && !galleryDirty && !uploads) return;
         const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
         window.addEventListener('beforeunload', warn);
         return () => window.removeEventListener('beforeunload', warn);
-    }, [dirty, uploads]);
+    }, [dirty, galleryDirty, uploads]);
 
     useEffect(() => {
         if (!post || !focusSelected.current) return;
@@ -89,7 +91,15 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         finally { acting.current = false; setBusy(false); setWorking(''); }
     }
 
-    function canLeave() { return !dirty || window.confirm('Leave this entry without saving your latest changes?'); }
+    function canLeave() {
+        if (galleryDirty) return window.confirm('Leave the gallery without saving your latest changes?');
+        return !dirty || window.confirm('Leave this entry without saving your latest changes?');
+    }
+    function navigate(next: typeof section) {
+        if (section === next || !canLeave()) return;
+        draft.select(null); syncDraft(); setGalleryDirty(false); setPreview(null);
+        setNotice(''); setError(''); setSection(next);
+    }
     function select(next: Post) {
         focusSelected.current = true;
         draft.select(next); syncDraft(); setImportOriginal(false); setPreview(null); setView('write'); setInventoryOpen(false); setNotice('');
@@ -166,16 +176,13 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                     const { error } = await client.auth.signOut();
                     if (error) throw new Error('Sign-out failed. Please try again.');
                     draft.select(null); draft.setInventory([]); syncDraft(); setPreview(null);
-                    setSection('entries'); setInventoryOpen(true);
+                    setGalleryDirty(false); setSection('entries'); setInventoryOpen(true);
                 });
             }}>Sign out</button>}
         navigation={session && authorized && <>
-            <button type="button" aria-pressed={section === 'entries'} disabled={busy || uploads > 0} onClick={() => setSection('entries')}>Entries</button>
-            <button type="button" aria-pressed={section === 'media'} disabled={busy || uploads > 0} onClick={() => {
-                if (section !== 'media' && canLeave()) {
-                    draft.select(null); syncDraft(); setPreview(null); setNotice(''); setError(''); setSection('media');
-                }
-            }}>Media</button>
+            <button type="button" aria-pressed={section === 'entries'} disabled={busy || uploads > 0} onClick={() => navigate('entries')}>Entries</button>
+            <button type="button" aria-pressed={section === 'media'} disabled={busy || uploads > 0} onClick={() => navigate('media')}>Media</button>
+            <button type="button" aria-pressed={section === 'gallery'} disabled={busy || uploads > 0} onClick={() => navigate('gallery')}>Gallery</button>
         </>}>
       <div className="cms-body" data-deletion-uncertain={deletionUncertain || undefined}>
         {error && <Notice error>{error}</Notice>}
@@ -192,6 +199,10 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
             <Field label="Password"><input id="password" name="password" type="password" autoComplete="current-password" required /></Field>
             <Action tone="primary" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</Action>
         </form></main> : !authorized ? <p role="status">{error ? 'Try another account or ask the site owner for access.' : 'Checking access…'}</p>
+            : section === 'gallery' ? <GalleryEditor request={api} busy={busy} run={run} dirty={galleryDirty}
+                onDirty={setGalleryDirty} uploadFile={uploadFile} key={session.user.id}>
+                {transfers.map(({ id, name, stage }) => <Transfer key={id} name={name} stage={stage} />)}
+            </GalleryEditor>
             : section === 'media' ? <MediaLibrary request={api} busy={busy} run={run} /> : <div className="workspace">
             <aside className="entry-list" aria-label="Entries" data-collapsed={Boolean(post && !inventoryOpen)}>
                 <div className="cms-row entry-list-header"><h1>Entries</h1>

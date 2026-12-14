@@ -52,7 +52,10 @@ R2 storage. Production activation is a separate approval gate.
   screen-locked while the document scrolls. Artwork pages/admin remain unaffected.
 - Homepage sparkles scroll at two-thirds speed; posts and floats keep ordinary
   document scrolling. Respect reduced motion without transforming content layers.
-- The owner's 14 photos, animated GIF, and muted looping video float in full-document
+- The owner's 14 photos, animated GIF, and muted looping video are the initial
+  published gallery and frontpage selection. Editors can include original and
+  uploaded media, including GIFs and videos up to 30 seconds. Only published
+  gallery items marked Frontpage (off for new additions) float in full-document
   coordinates behind posts, bouncing off post rectangles and document edges.
   Preserve native delivery, no-input/reduced-motion/offscreen states and source
   provenance. Prepared app copies are separate from unchanged Downloads originals;

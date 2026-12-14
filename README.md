@@ -14,7 +14,10 @@ private BlockNote editor in Dexter’s shared CMS workspace at `/admin`.
 - Lets authorized editors import original entries, write private drafts, upload
   images and MP4/WebM videos, insert Spotify/VideoPress embeds, publish/unpublish, and permanently
   delete unpublished drafts or hidden entries with a named confirmation.
-- **Entries** and **Media** share the workspace header. **Account** opens View
+- **Gallery** lets editors choose original or uploaded photos, GIFs and short
+  videos for `/gallery`, and mark individual items **Frontpage** to float behind posts.
+  See [gallery editing and activation](docs/publishing.md#gallery).
+- **Entries**, **Media** and **Gallery** share the workspace header. **Account** opens View
   site, System/Light/Dark appearance and Sign out. The editor follows the selected
   appearance; the public post preview uses the site's paper and type.
 - Provides a private **Media** inventory for editor-managed images and videos, with saved
@@ -67,7 +70,7 @@ checks that run on pull requests and pushes to `main`.
 
 ## Architecture and design
 
-- The feed is server-rendered; publishing needs no rebuild. Artwork and gallery
+- The feed and gallery are server-rendered; publishing needs no rebuild. Artwork
   pages are prerendered. React/BlockNote loads only in the editor.
 - Spotify/VideoPress players are inert until within 300px of the viewport or
   explicitly loaded; keyboard controls and no-JavaScript provider links remain.

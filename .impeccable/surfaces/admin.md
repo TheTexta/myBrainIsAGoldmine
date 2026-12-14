@@ -13,7 +13,7 @@ working editor legible on a plain writing surface, without glitter behind text.
 STORY: Sign in, choose or create an entry, write and upload, then save privately
 or publish directly. Preview is an optional view, never a publishing prerequisite.
 
-FIRST VIEWPORT: The shared workspace header holds Entries and Media, with View
+FIRST VIEWPORT: The shared workspace header holds Entries, Media and Gallery, with View
 site, appearance and sign-out in Account. An entry
 list sits beside the writing surface; the title, save state, and publishing
 controls are visible above BlockNote. One primary Publish/Update action saves the
@@ -27,7 +27,10 @@ Saved drafts/hidden entries expose Delete permanently in that secondary-action
 position, with a named irreversible confirmation in the shared review dialog. Live entries must first
 be unpublished. Successful deletion returns focus to New entry; an uncertain
 response locks the old editor until authoritative reload.
-An Entries/Media switch exposes the site-local upload inventory separately.
+Gallery uses the shared contact sheet and filters. Each item opens a preview with
+In gallery and Frontpage controls and a description. Save draft and Publish gallery
+apply to the collection, independently of entry publication.
+Media exposes the site-local upload inventory separately.
 Media uses the same square, black-and-white controls, with saved uses and storage
 details per item and an optional private contact sheet. Removal is a named, separately confirmed action only for
 verified-unused uploads; protected and uncertain items explain why.

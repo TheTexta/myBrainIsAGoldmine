@@ -4,17 +4,22 @@ import FloatingImages from '../components/FloatingImages.astro';
 import CrtOverlay from '../components/CrtOverlay.astro';
 import { cafe } from '../lib/images/sources';
 import { artworkBackground } from '../lib/images/public';
+import { loadGallery } from '../lib/gallery';
 
-export const prerender = true;
-const background = await artworkBackground(cafe, { small: [960, 1920], medium: [1280, 2560], large: [1920, 3840] });
+export const prerender = false;
+const [items, background] = await Promise.all([loadGallery(),
+    artworkBackground(cafe, { small: [960, 1920], medium: [1280, 2560], large: [1920, 3840] })]);
+Astro.response.headers.set('Cache-Control', 'no-store');
+if (!items) Astro.response.status = 503;
 ---
 
 <SiteLayout title="Gallery — My brain is a goldmine" bodyClass="gallery-page" bodyStyle={background}>
     <main class="gallery-stage" data-gallery-stage aria-label="Floating photo gallery">
         <h1 class="sr-only">Gallery</h1>
-        <FloatingImages gallery />
+        <FloatingImages gallery items={items} />
         <nav class="gallery-controls" data-gallery-controls aria-label="Gallery navigation">
             <a class="gallery-back crt-control" href="/">Back to posts</a>
+            {!items?.length && <p class="feed-notice">{items ? 'The gallery is empty.' : 'Gallery temporarily unavailable.'}</p>}
         </nav>
     </main>
     <CrtOverlay />

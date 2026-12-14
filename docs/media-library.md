@@ -28,6 +28,9 @@ Videos are inspection-only. **Remove permanently** appears only for an otherwise
   that attestation to its storage target; changing configuration cannot authorize
   removal from another bucket.
 - It is ready, checksum-attested, and has **never** been publicly referenced.
+- Neither the gallery draft nor its live selection references the upload. The
+  inventory and claim share this check under the media-reference lock. Finishing
+  removal also clears private gallery metadata and any unpublished still frame.
 - Every saved draft and publication document/reference is inspected, including
   nested images, download/inline links, absolute URLs and encoded UUIDs.
   This schema has no separate saved draft-history table. Deletion of a post

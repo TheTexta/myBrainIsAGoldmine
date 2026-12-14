@@ -9,8 +9,10 @@ const seed = [...readFileSync(new URL('../../supabase/migrations/202610300001_my
     .matchAll(/\('(b171[^']+)','([^']+)',(\d+),(\d+),'([^']+)'\)/g)]
     .map(([, id, legacy_key, group, position, title]) => ({ id, legacy_key, group_index: Number(group), position: Number(position), title, revision: 0, document: null }));
 let drafts, publications, media, objects, jobs, removedKeys, removeFailure, deleted, outage, clock;
+let gallery;
 const timestamp = () => new Date(clock += 1000).toISOString();
 function reset() {
+    gallery = { draft: null, live: null, revision: 0, assets: new Map() };
     clock = Date.parse('2026-01-01T00:00:00Z');
     drafts = new Map(seed.map((entry) => [entry.id, { ...structuredClone(entry), updated_at: timestamp() }]));
     publications = new Map(seed.map((entry) => [entry.id, { ...entry, title: null, document: null, state: 'legacy', published_at: null }]));
@@ -21,6 +23,7 @@ const user = (id) => ({ id, aud: 'authenticated', role: 'authenticated', email: 
 const token = (id) => [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'), Buffer.from(JSON.stringify({ sub: id, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now()/1000)+3600 })).toString('base64url'), 'test-signature'].join('.');
 function identity(request) { try { return JSON.parse(Buffer.from((request.headers.authorization ?? '').split('.')[1], 'base64url').toString()).sub; } catch { return null; } }
 function publicMedia(id) {
+    if (gallery.live?.some(item => item.id === id)) return true;
     return [...publications.values()].some((post) => post.state === 'published' && JSON.stringify(post.document).includes(`/media/${id}`)) && media.get(id)?.state === 'ready';
 }
 function uses(id) {
@@ -123,6 +126,15 @@ createServer(async (request, response) => {
         return json([...publications.values()].filter((post) => !url.searchParams.has('id') || post.id === url.searchParams.get('id').slice(3)));
     }
     if (table === 'mybrain_public_media') return json(publicMedia(body.p_id) ? [media.get(body.p_id)] : []);
+    if (table === 'mybrain_public_gallery') return outage ? json({ message: 'offline' }, 503) : json({ items: gallery.live });
+    if (table === 'mybrain_gallery_poster') return json(gallery.live?.some(item => item.id === body.p_id)
+        ? gallery.assets.get(body.p_id)?.poster ?? null : null);
+    if (table === 'mybrain_prepare_gallery_asset' && request.headers.authorization === 'Bearer test-service-role') {
+        if (media.get(body.p_id)?.sha256 !== body.p_sha256) return json({ code:'23514' }, 400);
+        gallery.assets.set(body.p_id, { width:body.p_width, height:body.p_height, poster:body.p_poster,
+            kind:body.p_duration ? 'video' : body.p_poster ? 'gif' : 'image' });
+        return json(null);
+    }
     if (table === 'mybrain_editors') return json(id === editorId ? [{ user_id: id }] : []);
     if (request.headers.authorization === 'Bearer test-service-role' && table === 'mybrain_media' && request.method === 'PATCH') {
         const row = media.get(url.searchParams.get('id')?.slice(3));
@@ -146,6 +158,19 @@ createServer(async (request, response) => {
         row.removal_state = 'deleted'; row.revision++; return json(null);
     }
     if (id !== editorId) return json({ code: '42501' }, 403);
+    if (table === 'mybrain_edit_gallery') return json({ revision:gallery.revision, draft:gallery.draft,
+        unpublished:gallery.draft !== gallery.live, uploads:[...media.values()].filter(m => m.state === 'ready' && m.removal_state === 'active')
+            .map(m => ({ id:m.id, type:m.content_type, prepared:gallery.assets.has(m.id) })) });
+    if (table === 'mybrain_save_gallery') {
+        if (gallery.revision !== body.p_revision) return json({ code:'40001' },409);
+        if (body.p_items.some(item => !item.id.startsWith('original:') && !gallery.assets.has(item.id))) return json({ code:'23514' },400);
+        gallery.draft = body.p_items.map(item => {
+            const asset = gallery.assets.get(item.id);
+            return asset ? { ...item, width:asset.width, height:asset.height, kind:asset.kind } : item;
+        });
+        if (body.p_publish) gallery.live = gallery.draft;
+        return json(++gallery.revision);
+    }
     if (table === 'mybrain_drafts') return json([...drafts.values()].filter((post) => !url.searchParams.has('id') || post.id === url.searchParams.get('id').slice(3)));
     if (table === 'mybrain_media') return json([...media.values()].filter((row) => row.id === url.searchParams.get('id')?.slice(3)));
     if (table === 'mybrain_media_inventory') return json([...media.values()].map((row) => ({ ...row, blockedReason: removalReason(row), uses: uses(row.id) })));
