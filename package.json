@@ -36,6 +36,7 @@
     "@mantine/core": "9.0.2",
     "@mantine/hooks": "9.0.2",
     "@supabase/supabase-js": "2.118.0",
+    "@vercel/analytics": "2.0.1",
     "astro": "7.4.4",
     "mediabunny": "1.66.7",
     "parse5": "8.0.0",

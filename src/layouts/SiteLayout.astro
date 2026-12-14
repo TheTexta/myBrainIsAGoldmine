@@ -1,4 +1,5 @@
 ---
+import Analytics from '@vercel/analytics/astro';
 import publicStyles from '../styles/public.css?url';
 
 interface Props {
@@ -32,5 +33,6 @@ const { title, bodyClass, bodyStyle } = Astro.props;
 </head>
 <body class={bodyClass} style={bodyStyle}>
     <slot />
+    {process.env.VERCEL === '1' && <Analytics />}
 </body>
 </html>
