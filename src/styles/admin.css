@@ -43,6 +43,11 @@ body { margin: 0; }
 .entry-list small { display: block; margin-top: .25rem; color: var(--cms-muted); font-weight: 400; }
 .writing-area { min-width: 0; width: min(100%, 57rem); }
 .writing-surface { line-height: normal; overflow-wrap: normal; caret-color: auto; }
+/* Floating editor menus scroll locally, without the host header's focus margins. */
+.publishing .writing-surface [role="menu"] [role="menuitem"] { scroll-margin-block: 0; }
+/* Fit stock link fields inside the popover's 20px viewport padding and 3px inset. */
+.publishing .writing-surface [role="dialog"] form > :has(input) { width: min(300px, calc(100vw - 46px)); max-width: 100%; }
+.publishing .writing-surface [role="dialog"] input { scroll-margin-block: 0; }
 .writing-area #entry-title { font: 550 clamp(1.25rem, 2vw, 1.75rem)/1.3 var(--cms-display); }
 .publishing-actions, .publishing-buttons, .editor-views {
     display: flex;

@@ -10,6 +10,7 @@ import GalleryEditor from './GalleryEditor';
 
 const DocumentEditor = lazy(() => import('./DocumentEditor'));
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+type PendingAction = 'save' | 'publish' | 'preview';
 
 export default function AdminApp({ url, anonKey }: { url: string; anonKey: string }) {
     const [client] = useState(() => createClient(url, anonKey));
@@ -17,6 +18,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     const [restoring, setRestoring] = useState(true);
     const [authorized, setAuthorized] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
     const [transfers, setTransfers] = useState<{ id: string; name: string; stage: Stage }[]>([]);
     const uploads = transfers.length;
     const [review, setReview] = useState<{ action: 'unpublish' | 'delete'; trigger: HTMLButtonElement } | null>(null);
@@ -83,12 +85,12 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         if (window.matchMedia('(max-width: 760px)').matches) window.document.getElementById('entry-title')?.focus();
     }, [post?.id, inventoryOpen]);
 
-    async function run(action: () => Promise<void>, label = '') {
+    async function run(action: () => Promise<void>, label = '', pending: PendingAction | null = null) {
         if (acting.current) return;
         acting.current = true;
-        setBusy(true); setWorking(label); setError(''); setNotice('');
+        setBusy(true); setPendingAction(pending); setWorking(label); setError(''); setNotice('');
         try { await action(); } catch (failure) { setError(failure instanceof Error ? failure.message : 'The action failed. Please try again.'); }
-        finally { acting.current = false; setBusy(false); setWorking(''); }
+        finally { acting.current = false; setBusy(false); setPendingAction(null); setWorking(''); }
     }
 
     function canLeave() {
@@ -197,7 +199,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
             <h1 className="cms-title">Sign in</h1>
             <Field label="Email"><input id="email" name="email" type="email" autoComplete="username" required /></Field>
             <Field label="Password"><input id="password" name="password" type="password" autoComplete="current-password" required /></Field>
-            <Action tone="primary" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</Action>
+            <Action tone="primary" disabled={busy} type="submit" loading={busy} loadingLabel="Signing in…">Sign in</Action>
         </form></main> : !authorized ? <p role="status">{error ? 'Try another account or ask the site owner for access.' : 'Checking access…'}</p>
             : section === 'gallery' ? <GalleryEditor request={api} busy={busy} run={run} dirty={galleryDirty}
                 onDirty={setGalleryDirty} uploadFile={uploadFile} key={session.user.id}>
@@ -221,8 +223,8 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                 <div className="publishing-actions">
                     <span className="cms-note" role="status">{status}</span>
                     <div className="publishing-buttons">
-                    <Action disabled={busy || deletionUncertain || uploads > 0 || !canWrite || (!dirty && post.revision > 0)} onClick={() => void run(save, 'Saving…')}>Save draft</Action>
-                    <Action tone="primary" disabled={busy || deletionUncertain || uploads > 0 || !canWrite} onClick={() => void run(publish, 'Publishing…')}>{live ? 'Update live post' : 'Publish'}</Action>
+                    <Action disabled={busy || deletionUncertain || uploads > 0 || !canWrite || (!dirty && post.revision > 0)} loading={pendingAction === 'save'} loadingLabel="Saving…" onClick={() => void run(save, 'Saving…', 'save')}>Save draft</Action>
+                    <Action tone="primary" disabled={busy || deletionUncertain || uploads > 0 || !canWrite} loading={pendingAction === 'publish'} loadingLabel="Publishing…" onClick={() => void run(publish, 'Publishing…', 'publish')}>{live ? 'Update live post' : 'Publish'}</Action>
                     {live && <Action tone="quiet" disabled={busy || uploads > 0 || dirty} onClick={event => setReview({ action: 'unpublish', trigger: event.currentTarget })}>Unpublish</Action>}
                     {!live && post.revision > 0 && <Action tone="danger" disabled={busy || deletionUncertain || uploads > 0 || dirty} onClick={event => setReview({ action: 'delete', trigger: event.currentTarget })}>Delete permanently</Action>}
                     </div>
@@ -246,7 +248,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                 {(uploads > 0 || !canWrite) && <p className="cms-note">{uploads ? 'Finish uploading before saving or publishing.' : !post.title.trim() ? 'Add a title to save or publish.' : 'Import the original to start editing.'}</p>}
                 <nav className="editor-views" aria-label="Editor view">
                     <Action tone={view === 'write' ? 'primary' : 'quiet'} aria-pressed={view === 'write'} disabled={busy} onClick={() => setView('write')}>Write</Action>
-                    <Action tone={view === 'preview' ? 'primary' : 'quiet'} aria-pressed={view === 'preview'} disabled={busy || uploads > 0 || !canWrite} onClick={() => void run(showPreview, 'Loading preview…')}>Preview</Action>
+                    <Action tone={view === 'preview' ? 'primary' : 'quiet'} aria-pressed={view === 'preview'} disabled={busy || uploads > 0 || !canWrite} loading={pendingAction === 'preview'} loadingLabel="Loading preview…" onClick={() => void run(showPreview, 'Loading preview…', 'preview')}>Preview</Action>
                 </nav>
                 {view === 'write' ? !draft.document && !importOriginal ? <div className="original-notice"><h2 className="admin-heading">{post.state === 'legacy' ? 'The original is still live.' : 'The original is saved.'}</h2><p className="admin-copy">Importing may change galleries and formatting. Changes stay private until you publish.</p>
                     <Action onClick={() => setImportOriginal(true)}>Import original into BlockNote</Action></div> : <Suspense fallback={<p className="admin-copy" role="status">Loading BlockNote…</p>}>

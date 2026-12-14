@@ -43,6 +43,12 @@ export default function MediaLibrary({ request, busy, run }: {
     const [uncertain, setUncertain] = useState<string | null>(null);
     const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
     const refreshButton = useRef<HTMLButtonElement>(null);
+    const focusRefresh = useRef(false);
+    useEffect(() => {
+        if (busy || !focusRefresh.current) return;
+        focusRefresh.current = false;
+        if (window.document.activeElement === window.document.body) refreshButton.current?.focus();
+    }, [busy, notice]);
     function inspect(value: unknown): Upload[] {
         if (!Array.isArray(value) || value.some((item) => !item || typeof item.id !== 'string' || !Number.isSafeInteger(item.revision)
             || !Number.isSafeInteger(item.size_bytes) || typeof item.content_type !== 'string' || typeof item.created_at !== 'string'
@@ -56,6 +62,7 @@ export default function MediaLibrary({ request, busy, run }: {
         return value;
     }
     async function refresh() {
+        focusRefresh.current = false;
         setError(''); setNotice(''); setUploads(null); setPreview(null); setLimit(0);
         try { setUploads(inspect(await request('media'))); setUncertain(null); }
         catch (failure) { setError(failure instanceof Error ? failure.message : 'Media could not be inspected. Try refreshing.'); }
@@ -75,8 +82,8 @@ export default function MediaLibrary({ request, busy, run }: {
                 || !('deleted' in result) || result.deleted !== true) throw new Error('Removal acknowledgement was incomplete.');
             setUploads((current) => current?.map((item) => item.id === upload.id
                 ? { ...item, removal_state: 'deleted', blockedReason: 'Permanently removed; audit retained' } : item) ?? null);
+            focusRefresh.current = true;
             setNotice(`Image ${upload.id} permanently removed.`);
-            window.requestAnimationFrame(() => refreshButton.current?.focus());
         } catch (failure) {
             setUncertain(upload.id);
             setError(`${failure instanceof Error ? failure.message : 'Removal could not be confirmed.'} Do not retry. Refresh Media to check.`);
@@ -88,7 +95,7 @@ export default function MediaLibrary({ request, busy, run }: {
     const ready = matches.filter(item => kind(item) === 'image' && item.state === 'ready' && item.removal_state === 'active');
     return <main className="media-library">
         <div className="cms-row"><h1 className="cms-title">Media</h1>
-            <button ref={refreshButton} className="cms-action" disabled={busy || (!uploads && !error)} onClick={() => void run(refresh)}>Refresh Media</button></div>
+            <Action ref={refreshButton} disabled={busy || (!uploads && !error)} onClick={() => void run(refresh)}>Refresh Media</Action></div>
         <p className="cms-note">Deleting a post keeps its images and videos here.</p>
         {error && <Notice error>{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}

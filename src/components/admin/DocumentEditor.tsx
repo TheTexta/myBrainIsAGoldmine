@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
-import { createReactBlockSpec, useCreateBlockNote } from '@blocknote/react';
+import { createReactBlockSpec, FormattingToolbarController, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import { embedUrl, imageTypes, videoTypes } from '../../lib/documents';
 import { importLegacyDocument } from '../../lib/import-legacy-document';
@@ -23,6 +23,37 @@ const schema = BlockNoteSchema.create({ blockSpecs: {
     checkListItem: defaultBlockSpecs.checkListItem, quote: defaultBlockSpecs.quote,
     image: defaultBlockSpecs.image, video: defaultBlockSpecs.video, divider: defaultBlockSpecs.divider, embed: createEmbed(),
 } });
+
+// Keep the stock toolbar's horizontal scrolling inside the viewport. Otherwise
+// focusing an off-screen button pans the page and detaches its popup reference.
+const formattingToolbarOptions = {
+    elementProps: { style: { maxWidth: 'calc(100vw - 10px)', zIndex: 40 } },
+    useFloatingOptions: { strategy: 'fixed' as const },
+};
+
+function revealLinkReference(trigger: HTMLElement | null) {
+    const toolbar = trigger?.closest<HTMLElement>('.bn-formatting-toolbar');
+    if (!trigger || !toolbar) return;
+    // Reveal only the stock shortcut's reference, without moving focus/selection
+    // or scrolling outer ancestors. BlockNote still handles the original key.
+    const button = trigger.getBoundingClientRect(), strip = toolbar.getBoundingClientRect();
+    const left = button.left < strip.left + 3 ? button.left - strip.left - 3 : Math.max(0, button.right - strip.right + 3);
+    if (left) toolbar.scrollBy({ left, behavior: 'instant' });
+}
+
+function revealLinkTrigger(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey
+        || !(event.target instanceof Element) || !event.target.closest('.bn-editor[contenteditable="true"]')) return;
+    revealLinkReference(event.currentTarget.querySelector('.bn-formatting-toolbar [data-test="createLink"]'));
+}
+
+function revealFocusedLink(event: FocusEvent<HTMLDivElement>) {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const dialog = event.target.closest('.bn-form-popover[role="dialog"]');
+    const trigger = event.currentTarget.querySelector<HTMLElement>('.bn-formatting-toolbar [data-test="createLink"]');
+    // Shift+Tab can return after Tab revealed an earlier toolbar button.
+    if (dialog && trigger?.getAttribute('aria-controls') === dialog.id) revealLinkReference(trigger);
+}
 
 interface Props {
     initialContent: unknown;
@@ -54,6 +85,7 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
     }, []);
     const [importing, setImporting] = useState(Boolean(legacyHtml && !initialContent));
     const editor = useCreateBlockNote({ schema,
+        domAttributes: { editor: { 'aria-label': 'Entry content' } },
         initialContent: initialContent ? initialContent as typeof schema.PartialBlock[] : undefined,
         uploadFile, resolveFileUrl,
     });
@@ -105,8 +137,10 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
         </form>
         </details>
         {importing && <p className="admin-copy" role="status">Importing the original writing…</p>}
-        <div className="writing-surface">
-            <BlockNoteView editor={editor} theme={theme} editable={!importing && !disabled} onChange={() => onChange(editor.document)} />
+        <div className="writing-surface" onKeyDownCapture={revealLinkTrigger} onFocusCapture={revealFocusedLink}>
+            <BlockNoteView editor={editor} theme={theme} editable={!importing && !disabled} onChange={() => onChange(editor.document)} formattingToolbar={false}>
+                <FormattingToolbarController floatingUIOptions={formattingToolbarOptions} />
+            </BlockNoteView>
         </div>
     </>;
 }

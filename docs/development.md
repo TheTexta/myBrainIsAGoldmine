@@ -112,6 +112,58 @@ non-local browser requests.
   `tests/e2e/media.spec.ts` exercises the separate Media inventory, tracked upload
   jobs/leases, protected files, named removal and partial-storage failure paths.
   See [the default-closed Media rollout](media-library.md) before activation.
+- `tests/e2e/cms-controls.spec.ts` holds synthetic sign-in, save, publication,
+  preview and removal responses to check one guarded request, active-only pending
+  labels, stable control geometry, retained text on rejection and Refresh Media
+  focus after removal. The editor's status messages remain separate from the
+  operation kind; global busy state must not label sibling actions as saving or
+  refreshing. It uses the same loopback doubles and works with `MYBRAIN_E2E_PORT`.
+  The writing textbox is named **Entry content** using BlockNote's supported
+  `domAttributes.editor` API; no vendor controls or CSS are replaced.
+  Successful image removal returns focus after Refresh Media's enabled render
+  commits, without taking focus back from an intentionally focused search field.
+- `tests/e2e/editor-colors.spec.ts` exercises the real BlockNote Colors menu with
+  sequential Tab/arrow navigation at 320px, 390px, a scrolled 720×506px viewport,
+  and desktop in both appearances,
+  including scrolling to the last background choice, Escape focus/selection,
+  retained bold/text/background formatting, private save and preview round-trip.
+  Independent menu paths save privately and reload between choices; this also
+  verifies persisted formatting without claiming immediate reopen/selection
+  behavior during the vendor toolbar's normal-motion closing lifecycle.
+  `DocumentEditor` uses the stock `FormattingToolbarController` with a viewport
+  max-width through its supported `floatingUIOptions.elementProps` API. This
+  allows the vendor toolbar's existing horizontal overflow to scroll instead of
+  expanding the page and hiding the menu's off-screen reference. The stock
+  placement, z-index (40), portal target, menu collision handling and vendor CSS
+  remain intact. A menu-row rule scoped to `.writing-surface` prevents the
+  host's header-offset focus margins from scrolling the outer page when a
+  menu row receives focus; the vendor's menu scrolling is unchanged. No public
+  or shared-workspace styles are overridden. The 720×506px regression checks the
+  scrolled layout, not real browser zoom; extension-controlled 200% browser zoom
+  requires separate browser acceptance.
+- `tests/e2e/editor-links.spec.ts` checks Create link at the same four widths in
+  light/dark, with normal motion, actual primary/Control+K shortcuts, sequential
+  toolbar focus and pointer activation after native strip scrolling. Dialog,
+  URL input and reference must fit the visual viewport; paced URL typing must
+  retain focus without outer-page panning. Enter preserves bold/selection and
+  applies the exact link; Escape cancels and restores editor focus. Independent
+  paths reload the synthetic draft without saving or publishing.
+  The editor-local capture hook only reveals the existing `data-test="createLink"`
+  reference inside its own `.bn-formatting-toolbar` before that exact shortcut.
+  It does not prevent the key, move focus/selection, scroll ancestors or replace
+  BlockNote's key handling/popover. This small DOM integration depends on the
+  installed toolbar marker; the regression deliberately checks the marker too.
+  Returning focus to that link dialog's URL field also reveals its reference,
+  matched through the trigger's native `aria-controls`, without trapping Tab.
+  The toolbar uses the supported fixed-position strategy so those native focus
+  changes do not grow the document's scrollable width and pan the visual
+  viewport. Its width cap, z-index, offset/flip/shift middleware and controls are
+  unchanged; existing Colors checks remain required.
+  Semantic dialog/form sizing, without vendor CSS-class selectors, accounts for
+  the popover middleware's 20px viewport
+  padding and its 3px border/padding inset; form inputs do not inherit host-header
+  scroll margins. Vendor packages, themes, public pages and Colors remain stock.
+  Like the Colors test, 720×506px is a layout check, not actual 200% zoom.
 - `npm run test:e2e -- tests/e2e/publishing.spec.ts -g video` uses one-second
   synthetic colour clips (`tests/fixtures/clip.mp4` and `clip.webm`). It checks
   container validation for both formats and WebM playback, private preview,
