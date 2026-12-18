@@ -97,9 +97,10 @@ review storing intrinsic dimensions rather than replacing the native pipeline.
 ### Deferred players and bounded public outage copy
 
 Public Spotify/VideoPress frames retain their dimensions, names and permissions
-but have no active `src` in delivered HTML. A small observer activates them within
-300px of the viewport, or a reader can explicitly load a player with the keyboard
-or pointer. Without JavaScript/observer support, a named direct-provider link
+but have no active `src` in delivered HTML. Even a player at the top of the
+newest post stays idle on initial load. After the first scroll, an observer
+activates players within 300px of the viewport. Readers can load a player at
+any time by keyboard or pointer. Without JavaScript/observer support, a named direct-provider link
 remains available; no global VideoPress helper script is downloaded. Original
 archival markup, BlockNote documents/import, and authenticated private previews
 are unchanged.

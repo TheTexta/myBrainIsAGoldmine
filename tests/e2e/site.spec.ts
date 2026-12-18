@@ -152,12 +152,20 @@ test('bounded text-only outage copies exclude known withdrawn entries and all me
     const headers = { Authorization: `Bearer ${access_token}`, Origin: String(test.info().project.use.baseURL) };
     const hidden = await request.post('/api/admin/publish', { headers, data: { id: 'b1710000-0000-4000-8000-000000000001', revision: 0, action: 'hide' } });
     expect(hidden.status()).toBe(200);
-    expect((await request.get('/')).status()).toBe(200); // Seed only the current anonymous projection.
+    // Keep the fleet's homepage markers usable when the original branded post is hidden.
+    const live = await request.get('/');
+    expect(live.status()).toBe(200);
+    const fresh = await live.text();
+    expect(fresh).toContain('<title>U wanna steal my swag 101</title>');
+    expect(fresh).toContain('class="site-container feed-container"');
+    expect(fresh).not.toContain('Protected: my brain is a goldmine.');
+    expect(fresh).not.toContain('class="feed-notice"');
     await request.post('http://127.0.0.1:54329/__outage', { data: { enabled: true } });
     const response = await request.get('/');
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toBe('no-store');
     const html = await response.text();
+    expect(html).toContain('class="feed-notice"');
     expect(html).toContain('Showing a recent text-only copy');
     expect(html).not.toContain('Protected: my brain is a goldmine.');
     const media: string[] = [];

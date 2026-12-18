@@ -6,6 +6,45 @@ test.beforeEach(async ({ page, request }) => {
     await page.route('**/*', localRequestsOnly);
 });
 
+test('a newly published first post makes no player requests during the initial mobile budget', async ({ page, request, baseURL, isMobile }) => {
+    const signed = await request.post('http://127.0.0.1:54329/auth/v1/token', { data: { email: 'editor@local.test' } });
+    const headers = { Authorization: `Bearer ${(await signed.json()).access_token}`, Origin: baseURL! };
+    const id = crypto.randomUUID();
+    const urls = ['https://open.spotify.com/embed/track/newest', 'https://videopress.com/embed/newest'];
+    const saved = await request.post('/api/admin/posts', { headers, data: {
+        id, revision: 0, title: 'New players', document: urls.map(url => ({ type: 'embed', props: { url } })),
+    } });
+    expect(saved.ok()).toBe(true);
+    const published = await request.post('/api/admin/publish', { headers, data: {
+        id, revision: (await saved.json()).revision, action: 'publish',
+    } });
+    expect(published.ok()).toBe(true);
+
+    const requests: string[] = [];
+    page.on('request', req => {
+        if (['open.spotify.com', 'videopress.com'].includes(new URL(req.url()).hostname)) requests.push(req.url());
+    });
+    await page.goto('/');
+    const post = page.locator('[data-post-id]').first();
+    await expect(post).toHaveAttribute('data-post-id', id);
+    const players = post.locator('[data-deferred-embed]');
+    await expect(players.first()).toBeInViewport();
+    // Match the fleet's three-second observation window, including blocked attempts.
+    await page.waitForTimeout(3000);
+    expect(requests).toEqual([]);
+    await expect(players.locator('iframe[data-embed-src]:not([src])')).toHaveCount(2);
+    const button = players.first().getByRole('button', { name: /Load Spotify/ });
+    if (isMobile) await button.tap();
+    else await button.press('Enter');
+    await expect(players.first().locator('iframe')).toBeFocused();
+    await expect.poll(() => requests).toEqual([urls[0]]);
+
+    await page.evaluate(() => window.scrollBy(0, 120));
+    await expect.poll(() => requests).toEqual(urls);
+    await expect(players.locator('iframe[data-embed-src]')).toHaveCount(0);
+    await expect(page.locator('[data-post-id]').nth(1).locator('iframe[src]')).toHaveCount(0);
+});
+
 test('does not contact offscreen players or the VideoPress helper; loads a nearby player once', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', (request) => { if (/https:\/\/(?:open\.spotify\.com|videopress\.com)\//.test(request.url())) requests.push(request.url()); });
