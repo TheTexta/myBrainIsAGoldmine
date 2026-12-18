@@ -1,6 +1,6 @@
 export function mountGalleryNavigation() {
     function navigate(event: MouseEvent) {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.type === 'Range') return;
+        if (document.body.inert || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.type === 'Range') return;
         const target = event.target;
         if (!(target instanceof Element)) return;
         // The inert floating media let clicks through to these exact background

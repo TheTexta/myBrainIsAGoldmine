@@ -32,6 +32,32 @@ const { title, bodyClass, bodyStyle } = Astro.props;
     <slot name="head" />
 </head>
 <body class={bodyClass} style={bodyStyle}>
+    <script is:inline>
+        // Run before the first content paint. Only the body background gates
+        // the reveal; never wait for posts, floating media, or player frames.
+        (() => {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const body = document.body;
+            const background = getComputedStyle(body).backgroundImage;
+            // public.css picks the artwork breakpoint; artworkBackground emits
+            // the 1x/2x pair in that order. Glitter is a single URL.
+            const urls = Array.from(background.matchAll(/url\("([^"]+)"\)/g), match => match[1]);
+            const src = devicePixelRatio > 1 && urls[1] ? urls[1] : urls[0];
+            if (!src) return;
+            const image = new Image();
+            image.src = src;
+            if (image.complete) return;
+            const reveal = () => {
+                clearTimeout(timeout);
+                delete document.documentElement.dataset.backgroundLoading;
+                body.inert = false;
+            };
+            const timeout = setTimeout(reveal, 4000);
+            document.documentElement.dataset.backgroundLoading = '';
+            body.inert = true;
+            image.decode().then(reveal, reveal);
+        })();
+    </script>
     <slot />
     {process.env.VERCEL === '1' && <Analytics />}
 </body>

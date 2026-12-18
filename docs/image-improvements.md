@@ -23,6 +23,11 @@ This is local source work, not a deployment or proof of production acceptance.
   and collage pages. The cafe original is 36,567,774 bytes; it is no longer the
   active background download. Background height/viewport rules and artwork ratios
   remain unchanged.
+- The public layout tracks the current body background (glitter or responsive
+  artwork). Its two-second black/white pulse disappears immediately on decode
+  or error, with a four-second cutoff for stalled transfers. Cached backgrounds,
+  reduced motion and disabled JavaScript bypass the pulse. Other images, embeds,
+  and gallery playback never delay the reveal.
 - The public feed uses `getImage()` while rendering parsed image elements. Source
   HTML and stored BlockNote JSON are not rewritten. `data-original-src` identifies
   the original source for archival comparisons. Intrinsic dimensions reserve space;
@@ -97,10 +102,11 @@ review storing intrinsic dimensions rather than replacing the native pipeline.
 ### Deferred players and bounded public outage copy
 
 Public Spotify/VideoPress frames retain their dimensions, names and permissions
-but have no active `src` in delivered HTML. Even a player at the top of the
-newest post stays idle on initial load. After the first scroll, an observer
-activates players within 300px of the viewport. Readers can load a player at
-any time by keyboard or pointer. Without JavaScript/observer support, a named direct-provider link
+but have no active `src` in delivered HTML. Spotify loads automatically within
+300px of the viewport, including on first paint, without a separate button or
+automatic playback. Browsers without an observer use native lazy loading for
+Spotify. VideoPress uses the same proximity rule after the first scroll and
+can be loaded explicitly by keyboard or pointer. Without JavaScript, a named direct-provider link
 remains available; no global VideoPress helper script is downloaded. Original
 archival markup, BlockNote documents/import, and authenticated private previews
 are unchanged.

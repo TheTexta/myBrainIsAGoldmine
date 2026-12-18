@@ -78,8 +78,11 @@ checks that run on pull requests and pushes to `main`.
   pages are prerendered. React/BlockNote loads only in the editor.
 - Vercel Web Analytics records public page views on Vercel deployments. The
   private `/admin` editor uses a separate layout without analytics.
-- Spotify/VideoPress players load on request or within 300px of the viewport
-  after the first scroll. Keyboard controls and no-JavaScript provider links remain.
+- Spotify players load automatically within 300px of the viewport, including on
+  first visit. VideoPress loads on request or nearby after the first scroll.
+  Both retain direct links without JavaScript.
+- Public pages pulse from black to white and back while the page background
+  loads, revealing the page immediately when ready. Reduced motion skips the pulse.
 - Feed reads share in-flight work and reuse unchanged rendered public documents,
   but always check live publication state. During an outage only a previously
   public text-only copy may survive for strictly less than five minutes since its

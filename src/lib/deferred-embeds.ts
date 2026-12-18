@@ -12,15 +12,15 @@ export function deferEmbeds(html: string): string {
             const source = attribute(node, 'src');
             const url = embedUrl(source ?? '');
             if (!url || !node.parentNode) return;
-            const provider = url.includes('spotify') ? 'Spotify' : 'VideoPress';
+            const provider = url.startsWith('https://open.spotify.com/') ? 'Spotify' : 'VideoPress';
             const title = attribute(node, 'title') || `${provider} player`;
             const wrapper = defaultTreeAdapter.createElement('span', htmlNamespace.NS.HTML, [
-                { name: 'class', value: 'deferred-embed' }, { name: 'data-deferred-embed', value: '' },
+                { name: 'class', value: 'deferred-embed' }, { name: 'data-deferred-embed', value: provider },
             ]);
-            const placeholder = parseFragment(`<span class="embed-placeholder" data-embed-placeholder data-ui><button type="button" data-load-embed hidden>Load player</button><a class="prose-link" target="_blank" rel="noopener noreferrer">Open ${provider} directly</a></span>`).childNodes[0] as Element;
-            const button = placeholder.childNodes[0] as Element;
-            button.attrs.push({ name: 'aria-label', value: `Load ${title}` });
-            (placeholder.childNodes[1] as Element).attrs.push({ name: 'href', value: url });
+            const control = provider === 'VideoPress' ? '<button type="button" data-load-embed hidden>Load player</button>' : '';
+            const placeholder = parseFragment(`<span class="embed-placeholder" data-embed-placeholder data-ui>${control}<a class="prose-link" target="_blank" rel="noopener noreferrer">Open ${provider} directly</a></span>`).childNodes[0] as Element;
+            if (control) (placeholder.childNodes[0] as Element).attrs.push({ name: 'aria-label', value: `Load ${title}` });
+            (placeholder.childNodes.at(-1) as Element).attrs.push({ name: 'href', value: url });
             node.attrs = node.attrs.filter(({ name }) => !['src', 'srcdoc', 'tabindex', 'aria-hidden'].includes(name));
             node.attrs.push({ name: 'data-embed-src', value: source! }, { name: 'aria-hidden', value: 'true' }, { name: 'tabindex', value: '-1' });
             const parent = node.parentNode;

@@ -41,6 +41,31 @@
     figure { @apply columns-3 gap-0; }
 }
 
+@keyframes background-pulse {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 1; }
+}
+
+/* The isolated body contains the CRT. Cover it from the root so the pulse
+   stays pure black and white, then remove both layers in a single frame. */
+html[data-background-loading]::before,
+html[data-background-loading]::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: black;
+}
+@media (prefers-reduced-motion: no-preference) {
+    html[data-background-loading]::after {
+        background: white;
+        animation: background-pulse 2s ease-in-out infinite;
+    }
+}
+@media (scripting: enabled) {
+    [data-deferred-embed="Spotify"] .embed-placeholder { display: none; }
+}
+
 @layer components {
     /* Opt in only navigation/viewer chrome, never artwork or image buttons. */
     .crt-control {

@@ -32,7 +32,8 @@ describe('deferred public players', () => {
             expect(attr(frame, 'tabindex')).toBe('-1');
         }
         const buttons = after.filter((node) => node.tagName === 'button');
-        expect(buttons).toHaveLength(4);
+        expect(buttons).toHaveLength(1);
+        expect(after.filter(node => attr(node, 'data-deferred-embed') === 'Spotify')).toHaveLength(3);
         expect(buttons.every((button) => attr(button, 'aria-label')?.startsWith('Load '))).toBe(true);
         expect(buttons.every((button) => attr(button, 'hidden') === '')).toBe(true);
         const links = after.filter((node) => node.tagName === 'a' && attr(node, 'target') === '_blank');
@@ -40,7 +41,7 @@ describe('deferred public players', () => {
         expect(links.every((link) => attr(link, 'href')?.startsWith('https://'))).toBe(true);
     });
     it('is idempotent, escapes titles and keeps paragraph-contained media valid HTML', () => {
-        const deferred = deferEmbeds('<p>Before<iframe title="A &quot;player&quot; &amp; more" src="https://videopress.com/embed/abc" width="560" height="315"></iframe>After</p>');
+        const deferred = deferEmbeds('<p>Before<iframe title="A &quot;player&quot; &amp; more" src="https://videopress.com/embed/spotify123" width="560" height="315"></iframe>After</p>');
         expect(deferEmbeds(deferred)).toBe(deferred);
         expect(deferred).toContain('aria-label="Load A &quot;player&quot; &amp; more"');
         expect(elements(deferred).filter((node) => node.tagName === 'p')).toHaveLength(1);
