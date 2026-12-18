@@ -1,6 +1,7 @@
 ---
 import { Image, getImage } from 'astro:assets';
 import { resolveGallery, type loadGallery } from '../lib/gallery';
+import { publicMediaUrl } from '../lib/public-media';
 
 interface Props { gallery?: boolean; items: Awaited<ReturnType<typeof loadGallery>>; }
 const { gallery = false, items } = Astro.props;
@@ -8,11 +9,12 @@ const ItemTag = gallery ? 'button' : 'div';
 const images = await Promise.all(resolveGallery(items ?? [], gallery).map(async item => {
     const poster = item.kind === 'image' ? undefined : item.image
         ? (await getImage({ src: item.image, width: gallery ? 480 : 288, format: 'webp' })).src
-        : `/gallery-poster/${item.id}`;
+        : publicMediaUrl(item.source!, Astro.url.origin, true);
+    const source = item.image ? item.source : publicMediaUrl(item.source!, Astro.url.origin);
     const width = Math.min(gallery ? 240 : 144, item.width);
     const widths = [...new Set((gallery ? [144, 240, 480, 960, 1600] : [48, 96, 144, 288])
         .map(candidate => Math.min(candidate, item.width)))];
-    return { ...item, poster, displayWidth: width, widths };
+    return { ...item, source, poster, displayWidth: width, widths };
 }));
 ---
 
@@ -23,7 +25,7 @@ const images = await Promise.all(resolveGallery(items ?? [], gallery).map(async 
             muted loop playsinline preload="none" disablepictureinpicture tabindex="-1" aria-hidden={gallery ? 'true' : undefined} />
         : item.kind === 'gif' ? <picture>
             <source data-animated-still media="all" srcset={item.poster} type="image/webp" />
-            <Image src={item.source!} width={288} height={Math.round(288 * item.height / item.width)} alt="" loading="eager" fetchpriority="low" />
+            <img src={item.source!} width={288} height={Math.round(288 * item.height / item.width)} alt="" loading="eager" decoding="async" fetchpriority="low" />
         </picture> : <Image {...(item.image ? { src: item.image } : { src: new URL(item.source!, Astro.url.origin).href,
             height: Math.max(1, Math.round(item.displayWidth * item.height / item.width)) })} width={item.displayWidth} widths={item.widths}
             sizes={gallery ? '(max-width: 660px) 144px, 280px' : '(max-width: 660px) 48px, 144px'} format="webp" alt="" loading="eager" fetchpriority="low" />}
