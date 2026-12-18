@@ -72,8 +72,8 @@ export default function MediaLibrary({ request, busy, run }: {
         void request('media').then((value) => { if (active) setUploads(inspect(value)); })
             .catch((failure: Error) => { if (active) setError(failure.message); });
         return () => { active = false; };
-        // A token refresh must not restart an in-flight removal.
-    }, []);
+        // The request callback stays stable across token refreshes.
+    }, [request]);
     async function remove(upload: Upload) {
         setError(''); setNotice(''); setPreview(null);
         try {

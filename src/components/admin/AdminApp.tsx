@@ -49,7 +49,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
 
     const [draft] = useState(() => createSelectedDraft(api));
     const [{ posts, post, dirty, deletionUncertain }, setDraft] = useState(draft.snapshot);
-    function syncDraft() { setDraft(draft.snapshot); }
+    const syncDraft = useCallback(() => { setDraft(draft.snapshot); }, [draft]);
 
     useEffect(() => {
         let active = true;
@@ -60,17 +60,17 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
             setSession(next);
         });
         return () => { active = false; data.subscription.unsubscribe(); };
-    }, [client]);
+    }, [client, draft, syncDraft]);
 
+    const editorId = session?.user.id;
     useEffect(() => {
-        if (!session) { setAuthorized(false); return; }
+        if (editorId === undefined) { setAuthorized(false); return; }
         let active = true;
         void api('posts').then((result) => { if (active) { draft.setInventory(result); syncDraft(); setAuthorized(true); setError(''); } })
             .catch((failure: Error) => { if (active) setError(failure.message); });
         return () => { active = false; };
         // Token refresh does not reload or replace an open draft.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [session?.user.id]);
+    }, [api, draft, editorId, syncDraft]);
 
     useEffect(() => {
         if (!dirty && !galleryDirty && !uploads) return;
@@ -79,11 +79,12 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         return () => window.removeEventListener('beforeunload', warn);
     }, [dirty, galleryDirty, uploads]);
 
+    const selectedId = post?.id;
     useEffect(() => {
-        if (!post || !focusSelected.current) return;
+        if (selectedId === undefined || !focusSelected.current) return;
         focusSelected.current = false;
         if (window.matchMedia('(max-width: 760px)').matches) window.document.getElementById('entry-title')?.focus();
-    }, [post?.id, inventoryOpen]);
+    }, [selectedId, inventoryOpen]);
 
     async function run(action: () => Promise<void>, label = '', pending: PendingAction | null = null) {
         if (acting.current) return;

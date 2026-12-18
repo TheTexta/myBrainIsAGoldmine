@@ -22,6 +22,7 @@ async function run(path, args, childEnv = env) {
     if (status) process.exit(status);
 }
 if (!flags.includes('--build-only')) {
+    await run('node_modules/eslint/bin/eslint.js', ['.', '--max-warnings', '0']);
     await run('node_modules/astro/bin/astro.mjs', ['check']);
     // Native config loading and disabled test cache avoid writing through shared
     // node_modules symlinks. Supported Node versions can load this TypeScript config.

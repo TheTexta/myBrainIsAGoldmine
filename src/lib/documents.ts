@@ -17,6 +17,7 @@ export class DocumentValidationError extends Error {}
 export function safeUrl(value: string, image = false): string | null {
     if (!value || value !== value.trim()) return null;
     if (image && /^[\w .-]+\.(png|jpe?g|gif|webp)$/i.test(value)) return `/${encodeURIComponent(value)}`;
+    // eslint-disable-next-line no-control-regex -- Reject control characters before URL parsing can strip them.
     if (/[\x00-\x20\\]/.test(value)) return null;
     if (value.startsWith('/') && !value.startsWith('//')) return value;
     // Original local filenames remain usable when importing the old HTML.

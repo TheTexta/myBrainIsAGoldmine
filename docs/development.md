@@ -55,11 +55,14 @@ Run commands from the repository root after `npm ci`.
 | Command | Scope and extra requirements |
 | --- | --- |
 | `npm run doctor` | Read-only local Node version and direct installed-dependency/lockfile metadata; no environment files, network, installs or writes. |
-| `npm run verify` | Checks + unit tests + isolated offline Node build; no backend/production configuration. |
-| `npm run verify -- --fast` | Checks + unit tests only, without a build. |
+| `npm run verify` | ESLint + Astro checks + unit tests + isolated offline Node build; no backend/production configuration. |
+| `npm run verify -- --fast` | ESLint + Astro checks + unit tests, without a build. |
 | `npm run build:offline` | Only the isolated, network-blocked Node build in `.verify/dist/`. |
-| `npm run check` | Astro/TypeScript checks. |
+| `npm run lint` | ESLint for maintained JavaScript, TypeScript, React and Astro code; warnings fail the command. |
+| `npm run lint:fix` | Apply available ESLint fixes and report remaining violations. |
+| `npm run check` | ESLint followed by Astro/TypeScript checks. |
 | `npm run test:unit` | Vitest unit tests. |
+| `npm run test:coverage` | The same Vitest suite with V8 coverage for site-owned source TypeScript; text summary and `coverage/index.html`. |
 | `npm run test:images:dev` | Isolated development image-audit regression; public Supabase configuration is cleared. |
 | `npm run test:e2e` | Desktop/mobile browser coverage with the test build's image cache under `.verify/test-cache`; install Playwright Chromium first. |
 | `npm run test:graphics` | Focused Chromium/WebKit graphics coverage. |
@@ -68,6 +71,14 @@ Run commands from the repository root after `npm ci`.
 | `npm run test:vercel` | Local Vercel build/output checks, without deploying. |
 | `npm run build` | Ordinary Node build, unless `VERCEL=1` is set. |
 | `npm test` | `check`, `test:unit`, and `test:e2e`; excludes the other suites. |
+
+ESLint checks correctness, including Hooks in the React editor and unhandled or
+misused promises in site-owned `.ts` and `.tsx` files under `src/`. Astro
+templates and embedded scripts are checked by the Astro plugin and `astro check`.
+Generated output, archived `public/` files, and the pinned `src/lib/shared-cms/`
+release are outside ESLint's scope. Coverage is informational; it does not include
+Astro templates or browser tests and has no CI threshold. The gallery editor
+unit tests exercise the real save route with an in-memory RPC double.
 
 Install only Chromium for the default browser suite, or both engines for graphics
 and the offline import differential:
@@ -195,7 +206,7 @@ results there are not fresh checks of a new checkout.
 
 ### Continuous integration
 
-`.github/workflows/checks.yml` runs diagnostics/unit tests, desktop/mobile
+`.github/workflows/checks.yml` runs lint, Astro checks, unit tests, desktop/mobile
 loopback-fixture acceptance, disposable network-disabled PostgreSQL tests, and
 Vercel-output validation on pull requests and `main` pushes. The browser checkout
 includes the history needed by the frozen archival reference. These jobs receive

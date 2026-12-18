@@ -106,23 +106,26 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [editor]);
 
+    async function insertUpload(input: HTMLInputElement, type: 'image' | 'video') {
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file) return;
+        if (!file.type.startsWith(`${type}/`)) { onError(`Choose ${type === 'video' ? 'a video' : 'an image'} file.`); return; }
+        try {
+            const url = await uploadFile(file);
+            editor.insertBlocks([{ type, props: { url, name: file.name } }], editor.document.at(-1)!, 'after');
+            onChange(editor.document);
+        } catch (failure) { onError(failure instanceof Error ? failure.message : 'The upload failed. Try again.'); }
+    }
+
     return <>
         <details className="editor-tools" ref={tools}>
         <summary>Images, videos and embeds</summary>
         <p className="admin-copy">Images up to 20 MiB. Videos up to 100 MiB: MP4 (H.264) or WebM (VP8 or VP9).</p>
         <div className="upload-fields">
         {(['image', 'video'] as const).map(type => <Field key={type} label={`Upload ${type}`}>
-            <input id={`${type}-upload`} type="file" accept={(type === 'image' ? imageTypes : videoTypes).join(',')} disabled={disabled || importing} onChange={async (event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (!file) return;
-                if (!file.type.startsWith(`${type}/`)) { onError(`Choose ${type === 'video' ? 'a video' : 'an image'} file.`); return; }
-                try {
-                    const url = await uploadFile(file);
-                    editor.insertBlocks([{ type, props: { url, name: file.name } }], editor.document.at(-1)!, 'after');
-                    onChange(editor.document);
-                } catch (failure) { onError(failure instanceof Error ? failure.message : 'The upload failed. Try again.'); }
-            }} />
+            <input id={`${type}-upload`} type="file" accept={(type === 'image' ? imageTypes : videoTypes).join(',')} disabled={disabled || importing}
+                onChange={event => void insertUpload(event.currentTarget, type)} />
         </Field>)}
         </div>
         <form className="embed-form" onSubmit={(event) => {

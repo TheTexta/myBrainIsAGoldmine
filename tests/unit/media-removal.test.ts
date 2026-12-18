@@ -38,12 +38,14 @@ function storage(options: { wrongHash?: boolean; headError?: boolean; uncertainD
         }
         throw new Error('Unexpected storage operation');
     });
-    return { send, removed, objects };
+    // This double handles only the three S3 commands used by removal.
+    const client = { send } as unknown as Parameters<typeof removeManagedObjects>[1];
+    return { client, send, removed, objects };
 }
 describe('verified managed object removal', () => {
     it('removes only the exact original/incoming keys after readback and verifies absence', async () => {
         const store = storage();
-        await removeManagedObjects(media, store as any, 'isolated-test-bucket', scope);
+        await removeManagedObjects(media, store.client, 'isolated-test-bucket', scope);
         expect(store.removed).toEqual([media.object_key, media.upload_key]);
         expect(store.objects.size).toBe(0);
         expect(store.send.mock.calls.every(([command]) => command.input.Bucket === 'isolated-test-bucket')).toBe(true);
@@ -52,17 +54,17 @@ describe('verified managed object removal', () => {
     });
     it('accepts an already absent incoming object, not an unverified original', async () => {
         const store = storage({ noIncoming: true });
-        await removeManagedObjects(media, store as any, 'test', scope);
+        await removeManagedObjects(media, store.client, 'test', scope);
         expect(store.removed).toEqual([media.object_key]);
     });
     it('does not treat a missing bucket as an absent incoming object', async () => {
         const store = storage({ noIncoming: true, notFoundName: 'NoSuchBucket' });
-        await expect(removeManagedObjects(media, store as any, 'test', scope)).rejects.toMatchObject({ name: 'NoSuchBucket' });
+        await expect(removeManagedObjects(media, store.client, 'test', scope)).rejects.toMatchObject({ name: 'NoSuchBucket' });
         expect(store.removed).toEqual([]);
     });
     it('does not remove or silently accept a late incoming object', async () => {
         const store = storage({ noIncoming: true, lateIncoming: true });
-        await expect(removeManagedObjects(media, store as any, 'test', scope)).rejects.toThrow('appeared during removal');
+        await expect(removeManagedObjects(media, store.client, 'test', scope)).rejects.toThrow('appeared during removal');
         expect(store.removed).toEqual([media.object_key]);
         expect(store.objects.get(media.upload_key)).toBe('"new"');
     });
@@ -70,7 +72,7 @@ describe('verified managed object removal', () => {
         for (const change of [{ ownership_verified: false }, { ever_public: true }, { removal_state: 'active' as const },
             { sha256: null }, { storage_scope: 'other storage target' }, { upload_key: 'bundled/image.png' }, { object_key: 'another-site/original.png' }]) {
             const store = storage();
-            await expect(removeManagedObjects({ ...media, ...change }, store as any, 'test', scope)).rejects.toThrow('could not be verified');
+            await expect(removeManagedObjects({ ...media, ...change }, store.client, 'test', scope)).rejects.toThrow('could not be verified');
             expect(store.removed).toEqual([]);
             expect(store.send).not.toHaveBeenCalled();
         }
@@ -78,25 +80,25 @@ describe('verified managed object removal', () => {
     it('preserves all objects on checksum mismatch or incomplete inspection', async () => {
         for (const options of [{ wrongHash: true }, { headError: true }]) {
             const store = storage(options);
-            await expect(removeManagedObjects(media, store as any, 'test', scope)).rejects.toBeInstanceOf(Error);
+            await expect(removeManagedObjects(media, store.client, 'test', scope)).rejects.toBeInstanceOf(Error);
             expect(store.removed).toEqual([]);
         }
     });
     it('does not retry a partial or uncertain removal', async () => {
         const store = storage({ uncertainDelete: true });
-        await expect(removeManagedObjects(media, store as any, 'test', scope)).rejects.toThrow('Response lost');
+        await expect(removeManagedObjects(media, store.client, 'test', scope)).rejects.toThrow('Response lost');
         expect(store.removed).toEqual([media.object_key]);
         expect(store.objects.has(media.upload_key)).toBe(true);
     });
     it('does not mistake a missing original for a verified successful removal', async () => {
         const store = storage({ missingOriginal:true });
-        await expect(removeManagedObjects(media,store as any,'test',scope)).rejects.toMatchObject({ $metadata:{ httpStatusCode:404 } });
+        await expect(removeManagedObjects(media,store.client,'test',scope)).rejects.toMatchObject({ $metadata:{ httpStatusCode:404 } });
         expect(store.removed).toEqual([]);
     });
     it('refuses a missing ETag on either existing object before deleting either file', async () => {
         for (const missingEtag of ['original','incoming'] as const) {
             const store = storage({ missingEtag });
-            await expect(removeManagedObjects(media,store as any,'test',scope)).rejects.toThrow('versions could not be pinned');
+            await expect(removeManagedObjects(media,store.client,'test',scope)).rejects.toThrow('versions could not be pinned');
             expect(store.removed).toEqual([]);
             expect(store.send.mock.calls.filter(([command]) => command instanceof DeleteObjectCommand)).toHaveLength(0);
             expect(store.objects.size).toBe(2);
@@ -105,7 +107,7 @@ describe('verified managed object removal', () => {
     it('preserves changed original/incoming versions with conditional deletion and never retries a precondition failure', async () => {
         for (const key of [media.object_key,media.upload_key]) {
             const store = storage({ changeBeforeDelete:key });
-            await expect(removeManagedObjects(media,store as any,'test',scope)).rejects.toMatchObject({ $metadata:{ httpStatusCode:412 } });
+            await expect(removeManagedObjects(media,store.client,'test',scope)).rejects.toMatchObject({ $metadata:{ httpStatusCode:412 } });
             expect(store.objects.get(key)).toBe('"replacement-version"');
             const attempts = store.send.mock.calls.filter(([command]) => command instanceof DeleteObjectCommand);
             expect(attempts.filter(([command]) => command.input.Key === key)).toHaveLength(1);
