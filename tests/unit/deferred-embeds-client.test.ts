@@ -10,10 +10,11 @@ function fixture() {
     const wrapper = { querySelector: (selector: string) => selector.startsWith('iframe') ? frame.dataset.embedSrc ? frame : null : selector === '[data-load-embed]' ? button : placeholder };
     const root = { querySelectorAll: () => [wrapper] } as unknown as ParentNode;
     vi.stubGlobal('document', { activeElement: null });
+    vi.stubGlobal('window', new EventTarget());
     return { root, frame, placeholder, button, wrapper, activate: () => activate() };
 }
 describe('deferred player activation', () => {
-    it('sets no iframe source until near the viewport, activates once and cleans up', () => {
+    it('observes only after the first scroll, activates nearby players once and cleans up', () => {
         const view = fixture();
         let notify!: IntersectionObserverCallback;
         const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
@@ -25,6 +26,10 @@ describe('deferred player activation', () => {
         expect(view.frame.src).toBe('');
         expect(view.button.hidden).toBe(false);
         expect(options?.rootMargin).toBe('300px 0px');
+        expect(observer.observe).not.toHaveBeenCalled();
+        window.dispatchEvent(new Event('scroll'));
+        window.dispatchEvent(new Event('scroll'));
+        expect(observer.observe).toHaveBeenCalledExactlyOnceWith(view.wrapper);
         const event = (isIntersecting: boolean) => notify([{ target: view.wrapper, isIntersecting }] as unknown as IntersectionObserverEntry[], observer as unknown as IntersectionObserver);
         event(false);
         expect(view.frame.src).toBe('');
@@ -38,6 +43,23 @@ describe('deferred player activation', () => {
         dispose();
         expect(observer.disconnect).toHaveBeenCalledTimes(1);
         expect(view.button.removeEventListener).toHaveBeenCalledWith('click', expect.any(Function));
+    });
+    it('skips an explicitly loaded player and removes the scroll listener on early disposal', () => {
+        const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+        vi.stubGlobal('IntersectionObserver', class { constructor() { return observer; } });
+        const view = fixture();
+        const dispose = mountDeferredEmbeds(view.root);
+        view.activate();
+        window.dispatchEvent(new Event('scroll'));
+        expect(view.frame.focus).toHaveBeenCalledOnce();
+        expect(observer.observe).not.toHaveBeenCalled();
+        dispose();
+
+        const next = fixture();
+        const unmount = mountDeferredEmbeds(next.root);
+        unmount();
+        window.dispatchEvent(new Event('scroll'));
+        expect(observer.observe).not.toHaveBeenCalled();
     });
     it('supports explicit activation and focus without IntersectionObserver', () => {
         vi.stubGlobal('IntersectionObserver', undefined);
