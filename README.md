@@ -52,6 +52,10 @@ HOST=127.0.0.1 PORT=4321 node dist/server/entry.mjs
 
 ## Development
 
+Each push to `main` also runs lint and unit tests on the repository’s MSI
+runner. The existing CI runs on GitHub-hosted runners. Review fork workflow
+changes before approving a run, especially changes to `runs-on`.
+
 ```sh
 npm run doctor
 npm run verify
