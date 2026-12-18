@@ -41,6 +41,9 @@ export default defineConfig({
   image: {
     remotePatterns: [
       { protocol: 'https', hostname: wordpressHost, pathname: '/wp-content/uploads/**' },
+      ...(!offline && process.env.MYBRAIN_SHARED_MEDIA === '1' ? [
+        { protocol: 'https', hostname: 'media.dextery.dev', pathname: '/mybrain/media/*' },
+      ] : []),
       ...trustedOrigins.map((url) => ({ protocol: url.protocol.slice(0, -1), hostname: url.hostname, port: url.port, pathname: '/media/*' })),
       ...['localhost', '127.0.0.1'].flatMap((hostname) => [...new Set(['4321', process.env.PORT].filter(Boolean))]
         .map((port) => ({ protocol: 'http', hostname, port, pathname: '/media/*' }))),

@@ -2,6 +2,7 @@ import { getImage, imageConfig, inferRemoteSize } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { defaultTreeAdapter, html as htmlNamespace, parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 import { mediaPath } from '../documents';
+import { publicMediaUrl } from '../public-media';
 import { gallerySizes, proseSizes, responsiveWidths, wordpressImages } from './settings';
 import { localImages } from './sources';
 
@@ -12,12 +13,21 @@ export async function responsiveImages(html: string, origin: string, postId?: st
     const jobs: Promise<void>[] = [];
     const visit = (node: DefaultTreeAdapterMap['node'], gallery = false) => {
         const inGallery = gallery || ('tagName' in node && node.tagName === 'figure');
+        // Media blocks with previews turned off render as links.
+        if ('tagName' in node && (node.tagName === 'video' || node.tagName === 'a')) {
+            const name = node.tagName === 'a' ? 'href' : 'src';
+            const source = node.attrs.find((attr) => attr.name === name);
+            if (source) source.value = publicMediaUrl(source.value, origin);
+        }
         if ('tagName' in node && node.tagName === 'img') jobs.push(optimize(node, inGallery));
         if ('childNodes' in node) node.childNodes.forEach((child) => visit(child, inGallery));
     };
     const optimize = async (image: Element, gallery: boolean) => {
-        const src = image.attrs.find((attr) => attr.name === 'src')?.value;
-        if (!src) return;
+        const source = image.attrs.find((attr) => attr.name === 'src');
+        if (!source?.value) return;
+        const uploaded = mediaPath.test(source.value);
+        const src = publicMediaUrl(source.value, origin);
+        source.value = src;
         // GIFs and unknown/original-only images bypass optimization, not lazy
         // delivery. In particular uploaded GIFs must not transfer far offscreen.
         for (const [name, value] of [['loading', 'lazy'], ['decoding', 'async']]) {
@@ -27,7 +37,6 @@ export async function responsiveImages(html: string, origin: string, postId?: st
         try { local = localImages.get(decodeURIComponent(src.replace(/^\//, ''))); }
         catch { return; }
         const remote = wordpressImages.get(src);
-        const uploaded = mediaPath.test(src);
         const attachViewer = (source: string, srcset = '') => {
             if (!postId || !image.parentNode) return;
             // Do not hijack an existing destination link.
@@ -50,7 +59,7 @@ export async function responsiveImages(html: string, origin: string, postId?: st
         if (!local && !remote && !uploaded) { attachViewer(src); return; }
         try {
             // Only public feed HTML takes this path. Private preview/editor HTML
-            // never enters Astro's optimizer. Same-origin caching is intentional.
+            // never enters Astro's optimizer. Derivative caching is intentional.
             const probe = uploaded ? await inferRemoteSize(new URL(src, origin).href, imageConfig) : undefined;
             if (probe?.format === 'gif') { attachViewer(src); return; }
             const width = local?.width ?? remote?.width ?? probe!.width;

@@ -330,8 +330,9 @@ older renderer cannot parse those posts. Preserve originals and saved documents.
 
 Use a **new dedicated private bucket**, with r2.dev and public custom domains
 disabled. Do not reuse another site's bucket or bind this bucket to the shared
-Worker. This initial design serves published originals through `/media/<uuid>`;
-it does not change the shared infrastructure repository or production routing.
+Worker. The site always serves published originals through `/media/<uuid>`.
+This route and `/gallery-poster/<uuid>` are the anonymous origins for the
+optional [shared proxy](#shared-media-delivery).
 
 Configure CORS only for the exact approved site origin and explicitly required
 local/preview origins. Allow `PUT`, `GET`, `HEAD` and `Content-Type`; do not use a
@@ -365,6 +366,27 @@ fails, retain the open draft and reservation; retry the completion endpoint with
 the same ID, or retry the upload. A browser reload does not automatically resume
 an in-flight upload. Cleanup, retention policies, and migration to a separate
 published delivery bucket/Worker require a separately reviewed operation.
+
+## Shared media delivery
+
+The default is local delivery. With `MYBRAIN_SHARED_MEDIA=1` at build and
+runtime, public pages on `https://my-brain-is-a-goldmine.vercel.app` prefix
+uploaded media and gallery poster paths with
+`https://media.dextery.dev/mybrain`. The shared `dextery-assets`
+Worker fetches the same path from this site's canonical origin without cookies,
+authorization or caching. Keep both site endpoints serving directly to avoid
+a redirect loop. Existing links, document paths, preview hosts, signed editor
+reads, bundled artwork and external embeds stay unchanged. Astro still creates
+and caches responsive derivatives of published stills as described above.
+
+Rollout needs separate approval. Publish and verify the infrastructure Worker
+first. Compare a known public original and poster with their proxied versions,
+including HEAD, video seeking (206/416), `no-store` and private/withdrawn
+denials. Only then enable the production variable and redeploy. Check the feed,
+viewer, gallery and a private preview; confirm withdrawal denies the original
+on both hosts. To roll back, restore the previous site deployment or unset the
+variable and rebuild before rolling back the Worker. No object copy, database
+migration or change to bucket access is needed.
 
 ## Production activation checklist
 
