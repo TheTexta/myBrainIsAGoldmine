@@ -57,11 +57,15 @@ npm run doctor
 npm run verify
 ```
 
-`doctor` reads only the local Node/dependency metadata. `verify` runs checks,
-unit tests, then a backend-disabled, network-blocked Node build in `.verify/dist/`,
-without loading `.env` files or replacing `dist/`. Use `npm run verify -- --fast`
-for checks/unit tests only, or `npm run build:offline` for just that isolated build.
+`doctor` reads only the local Node/dependency metadata. `verify` runs lint, Astro
+checks, unit tests, then a backend-disabled, network-blocked Node build in
+`.verify/dist/`, without loading `.env` files or replacing `dist/`. Use
+`npm run verify -- --fast` for checks and unit tests only, or
+`npm run build:offline` for just the isolated build.
 No command installs dependencies, deploys, or checks production.
+
+Use `npm run lint` for ESLint alone, `npm run lint:fix` for its automatic fixes,
+or `npm run test:coverage` for a Vitest report at `coverage/index.html`.
 
 Browser/database requirements, test isolation, build restoration, and Vercel
 adapter behavior are in the [development guide](docs/development.md).
