@@ -1,3 +1,4 @@
+import { regenerate } from '../../../lib/regenerate';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { databaseError, endpoint, json, readJson, requireEditor } from '../../../lib/server';
@@ -11,5 +12,5 @@ export const POST: APIRoute = ({ request }) => endpoint(async () => {
     const { data, error } = await client.rpc('mybrain_publish', { p_id: body.id, p_expected_revision: body.revision, p_action: body.action });
     databaseError(error);
     if (body.action === 'hide') invalidateFeedCopy();
-    return json(data);
+    return json({ ...data, ...await regenerate('posts') });
 });
