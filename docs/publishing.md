@@ -76,8 +76,34 @@ the required old-instance retirement before any separately approved activation.
 
 Every entry has its own paper container, including the eleven original entries.
 New entries appear above originals; original grouping metadata and archival
-source remain unchanged. The server-rendered feed needs no rebuild to publish
+source remain unchanged. The feed needs no full rebuild to publish
 and loads no React/BlockNote browser bundles. Artwork pages stay prerendered.
+
+## Static pages
+
+Vercel generates static HTML on first access. Astro's on-demand routes provide
+the renderer for incremental static regeneration (ISR). Each build generates
+its own server-side refresh token. No deploy hook or database migration is needed.
+Set `SITE_URL` to the canonical HTTPS origin at build and runtime, or use
+Vercel's project production URL. Previews target their own `VERCEL_URL`.
+
+After a successful post publish, update or unpublish, the API requests fresh
+anonymous HTML for `/` and `/index.html`. Gallery publication also refreshes
+`/gallery` and `/gallery/`. Saving a draft or deleting an already hidden entry
+does not trigger a refresh. Admin, preview, media and poster requests stay live.
+
+A refresh failure leaves the database change committed. The editor warns that
+the previous version may still be visible. Check all affected URLs, especially
+after hiding content. The next visit after 300 seconds can trigger another
+regeneration. This is not a removal deadline. Failed renders can leave earlier
+public HTML visible until recovery. For urgent removals, verify the origin is
+healthy, redeploy and confirm the public URLs. Never rely on hiding to revoke
+previously public copies.
+
+Run `npm run test:vercel` to verify routing. On a staging deployment with
+isolated data, request each URL twice, check for a Vercel cache hit, save a
+draft and confirm unchanged HTML, then publish and hide a test post and verify
+both feed URLs. Publish a gallery change and verify all four URLs.
 
 ## Current gate
 
@@ -227,15 +253,14 @@ existing names. After separate approval, a database administrator grants a known
 existing Supabase user membership in `mybrain_editors`. Never put user IDs or
 credentials into seed files or browser configuration.
 
-Once configured, cold/expired outage reads and incomplete/invalid inventories
+On standalone Node, cold/expired outage reads and incomplete/invalid inventories
 return HTTP 503 rather than restoring archival entries. A warm process may serve
 only its last successfully read anonymous public text, stripped of media, links
 and attributes, for strictly less than five minutes during an outage. Failures
 never extend the deadline. Successful live reads observe hidden tombstones before
 reusing rendered documents; confirmed hide/delete invalidates the same process's
 copy. Other processes may retain the bounded public text as described above.
-Drafts, private previews and media authorization never use this cache. Feed HTTP
-responses remain `no-store`; no blanket HTTP stale policy is applied.
+Drafts, private previews and media authorization never use this cache. Standalone feed responses remain `no-store`. Vercel regeneration returns 503 for degraded reads to avoid caching incomplete pages.
 Removing all CMS configuration restores the archived original site; **that is not a safe rollback
 after editorial removals**. Roll back code with compatible database/R2 state, and
 retain private/public snapshots before a production switch.

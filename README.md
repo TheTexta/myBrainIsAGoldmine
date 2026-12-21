@@ -74,7 +74,7 @@ checks that run on pull requests and pushes to `main`.
 
 ## Architecture and design
 
-- The feed and gallery are server-rendered; publishing needs no rebuild. Artwork
+- Vercel serves the feed and gallery as static HTML with [on-demand regeneration](docs/publishing.md#static-pages). Artwork
   pages are prerendered. React/BlockNote loads only in the editor.
 - Vercel Web Analytics records public page views on Vercel deployments. The
   private `/admin` editor uses a separate layout without analytics.
@@ -83,11 +83,9 @@ checks that run on pull requests and pushes to `main`.
   Both retain direct links without JavaScript.
 - Public pages pulse from black to white and back while the page background
   loads, revealing the page immediately when ready. Reduced motion skips the pulse.
-- Feed reads share in-flight work and reuse unchanged rendered public documents,
-  but always check live publication state. During an outage only a previously
-  public text-only copy may survive for strictly less than five minutes since its
-  last successful read. Confirmed hide/delete invalidates the same process's copy;
-  another process may retain that bounded public text, never private data or media.
+- Publishing or hiding a post refreshes both feed URLs. Publishing a gallery
+  refreshes the gallery and the floating images on the feed. Drafts stay private.
+  Standalone Node and local development render each request.
 - BlockNote JSON, private drafts, and public projections stay separate; server
   checks and site-specific database membership guard editorial actions.
 - `src/lib/shared-cms/` pins the shared React workspace and fonts. Update it

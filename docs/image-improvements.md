@@ -111,11 +111,12 @@ remains available; no global VideoPress helper script is downloaded. Original
 archival markup, BlockNote documents/import, and authenticated private previews
 are unchanged.
 
-Public feed responses remain `no-store`. Live publication inventory is checked
-on every subsequent request with a three-second total read deadline; only
+Vercel serves [static public pages](publishing.md#static-pages). Standalone Node
+responses remain `no-store`. Live publication inventory is checked
+on each render with a three-second total read deadline; only
 concurrent reads and unchanged document rendering are shared. A successful
 anonymous read also seeds an attribute-free text/formatting snapshot. During an
-outage only that public text may render, for strictly less than five minutes
+standalone Node outage only that public text may render, for strictly less than five minutes
 since its last successful read. Images, players, links, CSS URLs, private content
 and signed capabilities are excluded. Cold/expired snapshots, incomplete or
 invalid inventories/documents, and denied reads fail closed.

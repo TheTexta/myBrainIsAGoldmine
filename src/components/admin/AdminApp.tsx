@@ -237,8 +237,8 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                         if (dirty || uploads || deletionUncertain) return;
                         if (review.action === 'delete') void run(deletePost, 'Deleting…');
                         else void run(async () => {
-                            await draft.hide(); syncDraft(); setPreview(null); setView('write');
-                            setNotice('Unpublished. Your saved draft is retained.');
+                            const message = await draft.hide(); syncDraft(); setPreview(null); setView('write');
+                            if (message) setNotice(message);
                         }, 'Unpublishing…');
                     }}>
                     <p>{review.action === 'delete' ? 'This removes the draft and its history and cannot be undone. Images and video are kept.' : 'Your draft and uploads will stay saved.'}</p>

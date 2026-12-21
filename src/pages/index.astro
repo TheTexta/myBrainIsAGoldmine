@@ -14,7 +14,7 @@ import { postPaperUrl } from '../lib/images/paper';
 import { deferEmbeds } from '../lib/deferred-embeds';
 
 export const prerender = false;
-const gallery = loadGallery();
+const galleryRead = loadGallery();
 let groups: FeedEntry[][] = [];
 let unavailable = false;
 let stale = false;
@@ -23,13 +23,17 @@ try {
     await Promise.all(groups.flat().map(async (entry) => { entry.html = deferEmbeds(await responsiveImages(accessiblePostMarkup(entry.html, entry.title), Astro.url.origin, entry.id)); }));
 }
 catch { unavailable = true; Astro.response.status = 503; }
-Astro.response.headers.set('Cache-Control', 'no-store');
+const gallery = await galleryRead;
+if (stale || unavailable || !gallery || !import.meta.env.MYBRAIN_ISR) {
+    Astro.response.headers.set('Cache-Control', 'no-store');
+    if (import.meta.env.MYBRAIN_ISR) Astro.response.status = 503;
+}
 const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
 ---
 
 <SiteLayout title="U wanna steal my swag 101" bodyClass="reading-page">
     <CrtOverlay />
-    <FloatingImages items={await gallery} />
+    <FloatingImages items={gallery} />
     <SiteHeader interactive />
     <a href="/gallery" class="gallery-entry-link" data-ui>Gallery</a>
     <div class="site-container feed-container">
