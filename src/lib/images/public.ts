@@ -25,7 +25,7 @@ export async function responsiveImages(html: string, origin: string, postId?: st
     const optimize = async (image: Element, gallery: boolean) => {
         const source = image.attrs.find((attr) => attr.name === 'src');
         if (!source?.value) return;
-        const uploaded = mediaPath.test(source.value);
+        const uploaded = mediaPath.test(source.value) || image.attrs.some(attr => attr.name === 'data-shared-image');
         const src = publicMediaUrl(source.value, origin);
         source.value = src;
         // GIFs and unknown/original-only images bypass optimization, not lazy

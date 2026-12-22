@@ -41,6 +41,7 @@ export default defineConfig({
   image: {
     remotePatterns: [
       { protocol: 'https', hostname: wordpressHost, pathname: '/wp-content/uploads/**' },
+      { protocol: 'https', hostname: 'media.dextery.dev', pathname: '/public/mybrain/**' },
       ...(!offline && process.env.MYBRAIN_SHARED_MEDIA === '1' ? [
         { protocol: 'https', hostname: 'media.dextery.dev', pathname: '/mybrain/media/*' },
       ] : []),

@@ -1,25 +1,37 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
-import { mediaPath, uploadLimit } from '../../lib/documents';
+import { mediaPath, sharedMediaPath, uploadLimit } from '../../lib/documents';
 import { createSelectedDraft, type Post } from '../../lib/selected-draft';
+import { createMediaClient } from '../../lib/dextery-media/dextery-media';
+import { sharedUploadHint, sharedUploadLimit } from '../../lib/shared-upload';
 import { Action, Field, Notice, Review, Transfer, Workspace } from '../../lib/shared-cms/react';
 import type { Stage } from '../../lib/shared-cms/core';
 import publicStyles from '../../styles/public.css?url';
+import postHls from '../../lib/post-hls.js?url';
+import hlsLibrary from 'hls.js/dist/hls.light.min.js?url';
 import MediaLibrary from './MediaLibrary';
 import GalleryEditor from './GalleryEditor';
 
 const DocumentEditor = lazy(() => import('./DocumentEditor'));
+const SharedMediaLibrary = lazy(() => import('./SharedMediaLibrary'));
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 type PendingAction = 'save' | 'publish' | 'preview';
 
-export default function AdminApp({ url, anonKey }: { url: string; anonKey: string }) {
+export default function AdminApp({ url, anonKey, sharedMedia }: { url: string; anonKey: string; sharedMedia: boolean }) {
     const [client] = useState(() => createClient(url, anonKey));
+    const [mediaClient] = useState(() => sharedMedia ? createMediaClient('/api/admin/dextery-media', async (path, init) => {
+        const { data } = await client.auth.getSession();
+        if (!data.session) throw new Error('Sign in again to access shared media.');
+        const headers = new Headers(init?.headers);
+        headers.set('Authorization', `Bearer ${data.session.access_token}`);
+        return fetch(path, { ...init, headers });
+    }) : null);
     const [session, setSession] = useState<Session | null>(null);
     const [restoring, setRestoring] = useState(true);
     const [authorized, setAuthorized] = useState(false);
     const [busy, setBusy] = useState(false);
     const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
-    const [transfers, setTransfers] = useState<{ id: string; name: string; stage: Stage }[]>([]);
+    const [transfers, setTransfers] = useState<{ id: string; name: string; stage: Stage; percent?: number; pause?: () => void }[]>([]);
     const uploads = transfers.length;
     const [review, setReview] = useState<{ action: 'unpublish' | 'delete'; trigger: HTMLButtonElement } | null>(null);
     const [error, setError] = useState('');
@@ -33,6 +45,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
     const [galleryDirty, setGalleryDirty] = useState(false);
     const acting = useRef(false);
     const focusSelected = useRef(false);
+    const focusAfterDelete = useRef(false);
 
     const api = useCallback(async (path: string, body?: unknown, method?: 'DELETE') => {
         const { data } = await client.auth.getSession();
@@ -81,6 +94,12 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
 
     const selectedId = post?.id;
     useEffect(() => {
+        if (!focusAfterDelete.current || busy || uploads > 0 || selectedId !== undefined) return;
+        focusAfterDelete.current = false;
+        window.document.getElementById('new-entry')?.focus();
+    }, [busy, uploads, selectedId]);
+
+    useEffect(() => {
         if (selectedId === undefined || !focusSelected.current) return;
         focusSelected.current = false;
         if (window.matchMedia('(max-width: 760px)').matches) window.document.getElementById('entry-title')?.focus();
@@ -128,7 +147,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
             await draft.deletePost();
             setPreview(null); setView('write'); setImportOriginal(false); setInventoryOpen(true);
             setNotice('Entry permanently deleted.');
-            window.requestAnimationFrame(() => window.document.getElementById('new-entry')?.focus());
+            focusAfterDelete.current = true;
         } finally { syncDraft(); }
     }
 
@@ -137,7 +156,7 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         const version = draft.version;
         const result = await api('preview', { document: structuredClone(draft.document), title: post.title });
         if (version !== draft.version) { setNotice('The draft changed while the preview loaded. Preview again for the latest version.'); return; }
-        setPreview(previewPage(result.html, post.title, result.paperUrl)); setView('preview');
+        setPreview(previewPage(result.html, post.title, result.paperUrl, result.sharedVideo)); setView('preview');
     }
 
     async function uploadFile(file: File): Promise<string> {
@@ -161,11 +180,48 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
         finally { setTransfers(items => items.filter(item => item.id !== id)); }
     }
 
-    function previewPage(html: string, title: string, paperUrl: string) {
-        const paperStyle = escape(`--post-paper:url("${paperUrl}")`);
-        return `<!doctype html><html><head><base href="${escape(window.location.origin)}/"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${escape(publicStyles)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap"><title>${escape(title)}</title></head><body><div class="content preview-content tinos-regular" style="${paperStyle}"><h1 class="title tinos-regular">${escape(title)}</h1>${html}</div></body></html>`;
+    async function uploadShared(file: File, resumeId?: string): Promise<string> {
+        if (!mediaClient || !file.size || file.size > sharedUploadLimit(file.type)) {
+            setError(sharedUploadHint);
+            throw new Error(sharedUploadHint);
+        }
+        const id = crypto.randomUUID();
+        const abort = new AbortController();
+        const name = file.name;
+        setError('');
+        setTransfers(items => [...items, { id, name, stage: 'preparing', pause: () => abort.abort() }]);
+        try {
+            const asset = await mediaClient.upload(file, { resumeId, signal: abort.signal, onProgress: percent => {
+                const stage = percent >= 100 ? 'confirming' : 'uploading';
+                setTransfers(items => items.map(item => item.id === id ? { ...item, stage, percent } : item));
+            } });
+            if (asset.project !== 'mybrain') throw new Error('The media service did not confirm this site’s upload.');
+            setNotice(asset.status === 'processing' ? 'Uploaded. Check the shared media library for processing progress before publishing.' : 'Upload complete.');
+            return `/dextery-media/${asset.id}`;
+        } catch (failure) {
+            if (abort.signal.aborted) {
+                const message = 'Transfer paused. Open the shared media library to resume with the same file.';
+                setError(message);
+                throw new Error(message);
+            }
+            setError(failure instanceof Error ? failure.message : 'The shared transfer failed.');
+            throw failure;
+        } finally {
+            setTransfers(items => items.filter(item => item.id !== id));
+        }
     }
 
+    function previewPage(html: string, title: string, paperUrl: string, sharedVideo?: boolean) {
+        const paperStyle = escape(`--post-paper:url("${paperUrl}")`);
+        const scripts = sharedVideo ? `<script defer src="${escape(postHls)}" data-library="${escape(hlsLibrary)}"></script>` : '';
+        return `<!doctype html><html><head><base href="${escape(window.location.origin)}/"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="${escape(publicStyles)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap"><title>${escape(title)}</title>${scripts}</head><body><div class="content preview-content tinos-regular" style="${paperStyle}"><h1 class="title tinos-regular">${escape(title)}</h1>${html}</div></body></html>`;
+    }
+
+    const transferList = transfers.map(({ id, name, stage, percent, pause }) => <div key={id}>
+        <Transfer name={name} stage={stage} />
+        {percent !== undefined && <progress aria-label={`Uploaded: ${name}`} value={percent} max={100} />}
+        {pause && stage !== 'confirming' && <Action onClick={pause}>Pause transfer</Action>}
+    </div>);
     const live = post?.state === 'published' || post?.state === 'legacy';
     const canWrite = Boolean(post?.title.trim() && draft.document);
     const status = working || (uploads ? `Uploading ${uploads} file${uploads === 1 ? '' : 's'}…` : dirty ? 'Unsaved changes'
@@ -206,7 +262,22 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                 onDirty={setGalleryDirty} uploadFile={uploadFile} key={session.user.id}>
                 {transfers.map(({ id, name, stage }) => <Transfer key={id} name={name} stage={stage} />)}
             </GalleryEditor>
-            : section === 'media' ? <MediaLibrary request={api} busy={busy} run={run} /> : <div className="workspace">
+            : section === 'media' ? <>
+                {mediaClient && <section className="media-library">
+                    <div className="cms-row"><h1 className="cms-title">Shared media</h1>
+                        <Action disabled={busy || uploads > 0} onClick={() => void run(async () => {
+                            const result = await api('dextery-withdrawals', {});
+                            if (result.mediaWithdrawalPending) throw new Error('Some media withdrawals are still pending. Try again when the media service is available.');
+                            setNotice('No shared media withdrawals are pending.');
+                        })}>Check media withdrawals</Action>
+                    </div>
+                    {transferList}
+                    <Suspense fallback={<p role="status">Loading shared media…</p>}>
+                        <SharedMediaLibrary client={mediaClient} upload={uploadShared} disabled={busy || uploads > 0} />
+                    </Suspense>
+                </section>}
+                <MediaLibrary request={api} busy={busy} run={run} />
+            </> : <div className="workspace">
             <aside className="entry-list" aria-label="Entries" data-collapsed={Boolean(post && !inventoryOpen)}>
                 <div className="cms-row entry-list-header"><h1>Entries</h1>
                     {post && <Action className="inventory-toggle" aria-expanded={inventoryOpen} aria-controls="entry-inventory" onClick={() => setInventoryOpen((open) => !open)}>{inventoryOpen ? 'Hide entries' : 'Choose entry'}</Action>}</div>
@@ -237,15 +308,15 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                         if (dirty || uploads || deletionUncertain) return;
                         if (review.action === 'delete') void run(deletePost, 'Deleting…');
                         else void run(async () => {
-                            await draft.hide(); syncDraft(); setPreview(null); setView('write');
-                            setNotice('Unpublished. Your saved draft is retained.');
+                            const pending = await draft.hide(); syncDraft(); setPreview(null); setView('write');
+                            setNotice(pending ? 'Post unpublished. File withdrawal is pending; check media withdrawals in Media.' : 'Unpublished. Your saved draft is retained.');
                         }, 'Unpublishing…');
                     }}>
                     <p>{review.action === 'delete' ? 'This removes the draft and its history and cannot be undone. Images and video are kept.' : 'Your draft and uploads will stay saved.'}</p>
                 </Review>}
                 {live && dirty && <p className="cms-note">Save your draft before unpublishing.</p>}
                 {!live && dirty && post.revision > 0 && <p className="cms-note">Save your draft before deleting, or reload to discard unsaved changes.</p>}
-                {transfers.map(({ id, name, stage }) => <Transfer key={id} name={name} stage={stage} />)}
+                {transferList}
                 {(uploads > 0 || !canWrite) && <p className="cms-note">{uploads ? 'Finish uploading before saving or publishing.' : !post.title.trim() ? 'Add a title to save or publish.' : 'Import the original to start editing.'}</p>}
                 <nav className="editor-views" aria-label="Editor view">
                     <Action tone={view === 'write' ? 'primary' : 'quiet'} aria-pressed={view === 'write'} disabled={busy} onClick={() => setView('write')}>Write</Action>
@@ -253,8 +324,13 @@ export default function AdminApp({ url, anonKey }: { url: string; anonKey: strin
                 </nav>
                 {view === 'write' ? !draft.document && !importOriginal ? <div className="original-notice"><h2 className="admin-heading">{post.state === 'legacy' ? 'The original is still live.' : 'The original is saved.'}</h2><p className="admin-copy">Importing may change galleries and formatting. Changes stay private until you publish.</p>
                     <Action onClick={() => setImportOriginal(true)}>Import original into BlockNote</Action></div> : <Suspense fallback={<p className="admin-copy" role="status">Loading BlockNote…</p>}>
-                    <DocumentEditor key={post.id} initialContent={draft.document} legacyHtml={post.legacyHtml} disabled={busy || deletionUncertain} onChange={changed} onError={setError} uploadFile={uploadFile}
-                        resolveFileUrl={async (value) => mediaPath.test(value) ? (await api(`media/${value.slice(7)}`)).url : value} />
+                    <DocumentEditor key={post.id} initialContent={draft.document} legacyHtml={post.legacyHtml} disabled={busy || deletionUncertain} onChange={changed} onError={setError}
+                        sharedMedia={mediaClient} sharedBusy={uploads > 0} uploadShared={uploadShared} uploadFile={mediaClient ? file => uploadShared(file) : uploadFile}
+                        resolveFileUrl={async (value) => {
+                            const ref = sharedMediaPath.exec(value);
+                            if (ref && mediaClient) return mediaClient.preview(ref[1]!).then(source => source.playbackUrl).catch(() => value);
+                            return mediaPath.test(value) ? (await api(`media/${value.slice(7)}`)).url : value;
+                        }} />
                 </Suspense> : preview && <section className="preview"><h2 className="admin-heading">Preview</h2><p className="admin-copy">Preview does not save or publish.</p>
                     <iframe title="Post preview" sandbox="allow-scripts" srcDoc={preview} /></section>}
             </>}</main>

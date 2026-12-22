@@ -3,6 +3,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { createSharedFixture } from './shared-media-fixture.mjs';
 const editorId = '11111111-1111-4111-8111-111111111111';
 const outsiderId = '22222222-2222-4222-8222-222222222222';
 const seed = [...readFileSync(new URL('../../supabase/migrations/202610300001_mybrain_publishing.sql', import.meta.url), 'utf8')
@@ -10,8 +11,11 @@ const seed = [...readFileSync(new URL('../../supabase/migrations/202610300001_my
     .map(([, id, legacy_key, group, position, title]) => ({ id, legacy_key, group_index: Number(group), position: Number(position), title, revision: 0, document: null }));
 let drafts, publications, media, objects, jobs, removedKeys, removeFailure, deleted, outage, clock;
 let gallery;
+let sharedFixture, sharedOperations;
 const timestamp = () => new Date(clock += 1000).toISOString();
 function reset() {
+    sharedFixture = process.env.MYBRAIN_E2E_SHARED === '1' ? createSharedFixture() : null;
+    sharedOperations = new Map();
     gallery = { draft: null, live: null, revision: 0, assets: new Map() };
     clock = Date.parse('2026-01-01T00:00:00Z');
     drafts = new Map(seed.map((entry) => [entry.id, { ...structuredClone(entry), updated_at: timestamp() }]));
@@ -66,6 +70,9 @@ createServer(async (request, response) => {
     let body = {}; try { body = JSON.parse(bytes.toString()); } catch { /* R2 bodies are bytes. */ }
     if (url.pathname === '/health') return json({ ok: true });
     if (url.pathname === '/__reset') { reset(); return json({ ok: true }); }
+    if (sharedFixture && /^\/(?:__shared\/|(?:public|preview)\/mybrain\/)/.test(url.pathname)) {
+        return sharedFixture(request, response, url, body, json);
+    }
     if (url.pathname === '/__outage') { outage = body.enabled; return json({ ok: true }); }
     if (url.pathname === '/__media_fixture') {
         const data = readFileSync(new URL('../../public/assets/favicon/favicon-96x96.png', import.meta.url));
@@ -121,6 +128,7 @@ createServer(async (request, response) => {
     if (url.pathname === '/auth/v1/user') { const id = identity(request); return id ? json(user(id)) : json({ message: 'invalid token' }, 401); }
     const table = url.pathname.split('/').at(-1);
     const id = identity(request);
+    const service = request.headers.authorization === 'Bearer test-service-role';
     if (table === 'mybrain_publications') {
         if (outage) return json({ message: 'offline' }, 503);
         return json([...publications.values()].filter((post) => !url.searchParams.has('id') || post.id === url.searchParams.get('id').slice(3)));
@@ -136,6 +144,33 @@ createServer(async (request, response) => {
         return json(null);
     }
     if (table === 'mybrain_editors') return json(id === editorId ? [{ user_id: id }] : []);
+    if (sharedFixture && service && table === 'mybrain_shared_post_operations') {
+        if (request.method === 'POST') {
+            sharedOperations.set(body.id, { ...body, state: 'preparing', created_at: new Date().toISOString() });
+            return json(null, 201);
+        }
+        const rows = [...sharedOperations.values()].filter(row => [...url.searchParams].every(([key, param]) =>
+            param.startsWith('eq.') ? row[key] === param.slice(3) : param.startsWith('lt.') ? row[key] < param.slice(3) : true));
+        if (request.method === 'PATCH') rows.forEach(row => Object.assign(row, body));
+        if (request.method === 'DELETE') rows.forEach(row => sharedOperations.delete(row.id));
+        return json(request.method === 'GET' ? rows : null);
+    }
+    if (sharedFixture && service && table === 'mybrain_commit_shared_post') {
+        const draft = drafts.get(body.p_id);
+        const operation = sharedOperations.get(body.p_operation);
+        if (!draft || draft.revision !== body.p_expected_revision || (body.p_operation && operation?.state !== 'preparing')) {
+            return json({ code: '40001' }, 409);
+        }
+        for (const row of sharedOperations.values()) if (row.post_id === draft.id && row.state === 'live') row.state = 'retired';
+        if (operation) operation.state = 'live';
+        draft.updated_at = timestamp();
+        draft.revision++;
+        const publish = body.p_action === 'publish';
+        const state = publish ? 'published' : 'hidden';
+        publications.set(draft.id, { ...draft, state, shared_media: body.p_sources, published_at: draft.updated_at,
+            title: publish ? draft.title : null, document: publish ? draft.document : null });
+        return json({ state, revision: draft.revision });
+    }
     if (request.headers.authorization === 'Bearer test-service-role' && table === 'mybrain_media' && request.method === 'PATCH') {
         const row = media.get(url.searchParams.get('id')?.slice(3));
         if (row) Object.assign(row, body);

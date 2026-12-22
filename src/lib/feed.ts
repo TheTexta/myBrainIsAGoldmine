@@ -1,11 +1,11 @@
 import { legacyEntries, type LegacyEntry } from '../content/legacy';
-import { renderDocument } from './documents';
+import { renderDocument, type SharedSource } from './documents';
 import { allRows, HttpError, InventoryError, publicConfig, supabase } from './server';
 import { feedCopy } from './feed-copy';
 
 interface Publication {
     id: string; legacy_key: string | null; group_index: number | null; position: number;
-    state: 'legacy' | 'published' | 'hidden'; title: string | null; document: unknown;
+    state: 'legacy' | 'published' | 'hidden'; title: string | null; document: unknown; shared_media?: Record<string, SharedSource>;
 }
 export interface FeedEntry { id: string; title: string; html: string; legacy: boolean; }
 export interface Feed { groups: FeedEntry[][]; stale: boolean; }
@@ -17,7 +17,7 @@ export function assembleFeed(publications: Publication[] = []): FeedEntry[][] {
     const add = (post: Publication | undefined, original?: LegacyEntry) => {
         if (post?.state === 'hidden') return;
         if (post?.state === 'published') {
-            entries.push({ entry: { id: post.id, title: post.title!, html: renderDocument(post.document), legacy: false },
+            entries.push({ entry: { id: post.id, title: post.title!, html: renderDocument(post.document, undefined, post.shared_media && new Map(Object.entries(post.shared_media))), legacy: false },
                 group: original ? `legacy-${original.group}` : post.id, position: original?.position ?? post.position });
         } else if (original) {
             entries.push({ entry: { id: original.id, title: original.title, html: original.html, legacy: true },

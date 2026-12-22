@@ -12,9 +12,28 @@ export function uploadLimit(type: string) {
     return 0;
 }
 export const mediaPath = /^\/media\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
+export const sharedMediaPath = /^\/dextery-media\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
+export type SharedSource = { playbackUrl: string; posterUrl?: string };
+export function sharedMediaBlocks(blocks: DocumentBlock[]) {
+    const media = new Map<string, { id: string; kind: 'image' | 'video' }>();
+    function visit(nodes: DocumentBlock[]) {
+        for (const block of nodes) {
+            const path = String(block.props.url ?? '');
+            const match = sharedMediaPath.exec(path);
+            if (match && (block.type === 'image' || block.type === 'video')) {
+                const previous = media.get(path);
+                if (previous && previous.kind !== block.type) throw new DocumentValidationError('Use each shared file in the matching media block.');
+                media.set(path, { id: match[1]!, kind: block.type });
+            }
+            visit(block.children);
+        }
+    }
+    visit(blocks);
+    return media;
+}
 export class DocumentValidationError extends Error {}
 
-export function safeUrl(value: string, image = false): string | null {
+export function safeUrl(value: string, image = false, allowLoopback = false): string | null {
     if (!value || value !== value.trim()) return null;
     if (image && /^[\w .-]+\.(png|jpe?g|gif|webp)$/i.test(value)) return `/${encodeURIComponent(value)}`;
     // eslint-disable-next-line no-control-regex -- Reject control characters before URL parsing can strip them.
@@ -24,7 +43,8 @@ export function safeUrl(value: string, image = false): string | null {
     try {
         const url = new URL(value);
         if (url.username || url.password) return null;
-        return url.protocol === 'https:' || (!image && url.protocol === 'mailto:') ? value : null;
+        const loopback = allowLoopback && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+        return url.protocol === 'https:' || loopback || (!image && url.protocol === 'mailto:') ? value : null;
     } catch { return null; }
 }
 
@@ -72,7 +92,7 @@ export function parseDocument(input: unknown): DocumentBlock[] {
         if (!Array.isArray(nodes) || depth > 12) throw new DocumentValidationError('Invalid document nesting.');
         for (const node of nodes) {
             if (++count > 5000 || !node || typeof node !== 'object') throw new DocumentValidationError('Invalid document.');
-            if (node.type === 'video' && (typeof node.props?.url !== 'string' || !mediaPath.test(node.props.url))) {
+            if (node.type === 'video' && (typeof node.props?.url !== 'string' || !(mediaPath.test(node.props.url) || sharedMediaPath.test(node.props.url)))) {
                 throw new DocumentValidationError('Upload a video or remove the empty video block. For VideoPress links, use Insert embed.');
             }
             if ('children' in node && node.children !== undefined) visit(node.children, depth + 1);
@@ -111,7 +131,7 @@ function renderInline(items: Inline[] = []): string {
 }
 
 // No HTML from an editor/client is trusted. Only these escaped semantic tags ship.
-export function renderDocument(input: unknown, previewUrls?: ReadonlyMap<string, string>): string {
+export function renderDocument(input: unknown, previewUrls?: ReadonlyMap<string, string>, sharedSources?: ReadonlyMap<string, SharedSource>): string {
     const render = (blocks: DocumentBlock[]): string => {
         let output = '';
         for (let index = 0; index < blocks.length; index++) {
@@ -121,16 +141,19 @@ export function renderDocument(input: unknown, previewUrls?: ReadonlyMap<string,
             const align = ['left', 'center', 'right', 'justify'].includes(String(block.props.textAlignment)) ? String(block.props.textAlignment) : 'left';
             if (block.type === 'image' || block.type === 'video') {
                 const source = String(block.props.url ?? '');
-                const url = previewUrls?.get(source) ?? safeUrl(source, true);
+                const shared = sharedMediaPath.test(source);
+                const delivery = shared ? sharedSources?.get(source) : undefined;
+                const url = shared ? (delivery && safeUrl(delivery.playbackUrl, true, true)) : previewUrls?.get(source) ?? safeUrl(source, true);
                 const width = Number(block.props.previewWidth);
                 const sizing = Number.isFinite(width) && width > 0 ? ` style="width:min(90%,${Math.min(Math.round(width), 2000)}px)"` : '';
                 const label = escape(String(block.props.caption || block.props.name || (block.type === 'video' ? 'Video' : 'Image')));
                 const caption = block.props.caption ? `<p>${escape(String(block.props.caption))}</p>` : '';
-                if (url) output += block.props.showPreview === false
+                const poster = delivery?.posterUrl && safeUrl(delivery.posterUrl, true, true);
+                if (url) output += block.props.showPreview === false && !(shared && block.type === 'video')
                     ? `<p><a class="prose-link" href="${escape(url)}">${label}</a></p>`
                     : block.type === 'video'
-                        ? `<div class="published-video"><video controls playsinline preload="none" aria-label="${label}" src="${escape(url)}"${sizing}></video>${caption}</div>`
-                        : `<div class="published-image"><img src="${escape(url)}" alt="${escape(imageAlternative(url, String(block.props.caption || block.props.name || '')))}"${sizing}>${caption}</div>`;
+                        ? `<div class="published-video"><video controls playsinline preload="none" aria-label="${label}" src="${escape(url)}"${shared ? ' data-shared-hls=""' : ''}${poster ? ` poster="${escape(poster)}"` : ''}${sizing}></video>${caption}</div>`
+                        : `<div class="published-image"><img src="${escape(url)}" alt="${escape(imageAlternative(url, String(block.props.caption || block.props.name || '')))}"${shared ? ' data-shared-image=""' : ''}${sizing}>${caption}</div>`;
                 output += children;
             } else if (block.type === 'embed') {
                 const url = embedUrl(String(block.props.url ?? ''));

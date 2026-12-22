@@ -1,7 +1,7 @@
 export type PublicationState = 'draft' | 'legacy' | 'published' | 'hidden';
 export interface Summary { id: string; title: string; revision: number; legacy_key: string | null; state: PublicationState; hasUnpublishedChanges?: boolean; }
 export interface Post extends Summary { document: unknown; legacyHtml: string | null; }
-type Request = (path: string, body: unknown, method?: 'DELETE') => Promise<Partial<Post> & { deleted?: boolean }>;
+type Request = (path: string, body: unknown, method?: 'DELETE') => Promise<Partial<Post> & { deleted?: boolean; mediaWithdrawalPending?: boolean }>;
 
 // The editor's frequently changing document stays outside the render snapshot.
 // A selection generation also distinguishes leaving and returning to the same ID.
@@ -72,7 +72,8 @@ export function createSelectedDraft(request: Request) {
             try { result = await request('publish', { id: saved.id, revision: saved.revision, action: 'publish' }); }
             catch (failure) { throw new Error(`Draft saved. Publishing could not be confirmed; check the live version before retrying. ${failure instanceof Error ? failure.message : ''}`); }
             acknowledge({ ...saved, ...result, hasUnpublishedChanges: false }, generation, sentVersion, false);
-            return version === sentVersion ? 'Published. The live site now shows this version.' : 'Published the saved version. Your newer local edits are not published yet.';
+            const message = version === sentVersion ? 'Published. The live site now shows this version.' : 'Published the saved version. Your newer local edits are not published yet.';
+            return result.mediaWithdrawalPending ? `${message} Previous file withdrawal is pending; check media withdrawals in Media.` : message;
         },
         async hide() {
             const post = snapshot.post;
@@ -81,6 +82,7 @@ export function createSelectedDraft(request: Request) {
             const sentVersion = version, generation = selection;
             const result = await request('publish', { id: post.id, revision: post.revision, action: 'hide' });
             acknowledge({ ...post, ...result, hasUnpublishedChanges: false }, generation, sentVersion, false);
+            return result.mediaWithdrawalPending;
         },
         async deletePost() {
             const post = snapshot.post;
