@@ -45,6 +45,7 @@ export default function AdminApp({ url, anonKey, sharedMedia }: { url: string; a
     const [galleryDirty, setGalleryDirty] = useState(false);
     const acting = useRef(false);
     const focusSelected = useRef(false);
+    const focusAfterDelete = useRef(false);
 
     const api = useCallback(async (path: string, body?: unknown, method?: 'DELETE') => {
         const { data } = await client.auth.getSession();
@@ -93,6 +94,12 @@ export default function AdminApp({ url, anonKey, sharedMedia }: { url: string; a
 
     const selectedId = post?.id;
     useEffect(() => {
+        if (!focusAfterDelete.current || busy || uploads > 0 || selectedId !== undefined) return;
+        focusAfterDelete.current = false;
+        window.document.getElementById('new-entry')?.focus();
+    }, [busy, uploads, selectedId]);
+
+    useEffect(() => {
         if (selectedId === undefined || !focusSelected.current) return;
         focusSelected.current = false;
         if (window.matchMedia('(max-width: 760px)').matches) window.document.getElementById('entry-title')?.focus();
@@ -140,7 +147,7 @@ export default function AdminApp({ url, anonKey, sharedMedia }: { url: string; a
             await draft.deletePost();
             setPreview(null); setView('write'); setImportOriginal(false); setInventoryOpen(true);
             setNotice('Entry permanently deleted.');
-            window.requestAnimationFrame(() => window.document.getElementById('new-entry')?.focus());
+            focusAfterDelete.current = true;
         } finally { syncDraft(); }
     }
 
