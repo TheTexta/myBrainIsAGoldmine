@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
 import { createReactBlockSpec, FormattingToolbarController, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
-import { embedUrl, imageTypes, videoTypes } from '../../lib/documents';
+import { embedUrl, imageTypes, sharedMediaPath, videoTypes } from '../../lib/documents';
+import { sharedUploadHint, sharedVideoTypes } from '../../lib/shared-upload';
 import { importLegacyDocument } from '../../lib/import-legacy-document';
 import { Action, Field } from '../../lib/shared-cms/react';
+import SharedMediaLibrary, { type SharedMediaClient, type SharedUpload } from './SharedMediaLibrary';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/mantine/style.css';
 
@@ -17,11 +19,27 @@ const createEmbed = createReactBlockSpec({
     </div>,
 });
 
+const nativeVideo = defaultBlockSpecs.video;
+const renderVideo: NonNullable<typeof nativeVideo.implementation.render> = function (block, editor) {
+    if (!sharedMediaPath.test(block.props.url)) return nativeVideo.implementation.render!.call(this, block, editor);
+    const dom = document.createElement('div');
+    dom.className = 'editor-embed';
+    dom.contentEditable = 'false';
+    const label = document.createElement('span');
+    label.textContent = `${block.props.name || 'Shared video'} · Play in Preview`;
+    dom.append(label);
+    return { dom };
+};
+const video = {
+    ...nativeVideo,
+    implementation: { ...nativeVideo.implementation, render: renderVideo },
+};
+
 const schema = BlockNoteSchema.create({ blockSpecs: {
     paragraph: defaultBlockSpecs.paragraph, heading: defaultBlockSpecs.heading,
     bulletListItem: defaultBlockSpecs.bulletListItem, numberedListItem: defaultBlockSpecs.numberedListItem,
     checkListItem: defaultBlockSpecs.checkListItem, quote: defaultBlockSpecs.quote,
-    image: defaultBlockSpecs.image, video: defaultBlockSpecs.video, divider: defaultBlockSpecs.divider, embed: createEmbed(),
+    image: defaultBlockSpecs.image, video, divider: defaultBlockSpecs.divider, embed: createEmbed(),
 } });
 
 // Keep the stock toolbar's horizontal scrolling inside the viewport. Otherwise
@@ -63,10 +81,14 @@ interface Props {
     uploadFile: (file: File) => Promise<string>;
     resolveFileUrl: (url: string) => Promise<string>;
     onError: (message: string) => void;
+    sharedMedia: SharedMediaClient | null;
+    sharedBusy: boolean;
+    uploadShared: SharedUpload;
 }
 
-export default function DocumentEditor({ initialContent, legacyHtml, disabled, onChange, uploadFile, resolveFileUrl, onError }: Props) {
+export default function DocumentEditor({ initialContent, legacyHtml, disabled, onChange, uploadFile, resolveFileUrl, onError, sharedMedia, sharedBusy, uploadShared }: Props) {
     const [embed, setEmbed] = useState('');
+    const [libraryOpen, setLibraryOpen] = useState(false);
     const tools = useRef<HTMLDetailsElement>(null);
     const [theme, setTheme] = useState<'light' | 'dark'>('light');
     useEffect(() => {
@@ -113,21 +135,30 @@ export default function DocumentEditor({ initialContent, legacyHtml, disabled, o
         if (!file.type.startsWith(`${type}/`)) { onError(`Choose ${type === 'video' ? 'a video' : 'an image'} file.`); return; }
         try {
             const url = await uploadFile(file);
-            editor.insertBlocks([{ type, props: { url, name: file.name } }], editor.document.at(-1)!, 'after');
-            onChange(editor.document);
+            insertMedia(type, url, file.name);
         } catch (failure) { onError(failure instanceof Error ? failure.message : 'The upload failed. Try again.'); }
+    }
+
+    function insertMedia(type: 'image' | 'video', url: string, name: string) {
+        editor.insertBlocks([{ type, props: { url, name } }], editor.document.at(-1)!, 'after');
+        onChange(editor.document);
     }
 
     return <>
         <details className="editor-tools" ref={tools}>
         <summary>Images, videos and embeds</summary>
-        <p className="admin-copy">Images up to 20 MiB. Videos up to 100 MiB: MP4 (H.264) or WebM (VP8 or VP9).</p>
+        <p className="admin-copy">{sharedMedia ? sharedUploadHint : 'Images up to 20 MiB. Videos up to 100 MiB: MP4 (H.264) or WebM (VP8 or VP9).'}</p>
         <div className="upload-fields">
         {(['image', 'video'] as const).map(type => <Field key={type} label={`Upload ${type}`}>
-            <input id={`${type}-upload`} type="file" accept={(type === 'image' ? imageTypes : videoTypes).join(',')} disabled={disabled || importing}
+            <input id={`${type}-upload`} type="file" accept={(type === 'image' ? imageTypes : sharedMedia ? sharedVideoTypes : videoTypes).join(',')} disabled={disabled || importing || sharedBusy}
                 onChange={event => void insertUpload(event.currentTarget, type)} />
         </Field>)}
         </div>
+        {sharedMedia && <details className="shared-media-tools" onToggle={event => setLibraryOpen(event.currentTarget.open)}>
+            <summary>Shared media library</summary>
+            {libraryOpen && <SharedMediaLibrary client={sharedMedia} disabled={disabled || importing || sharedBusy} upload={uploadShared}
+                onInsert={asset => insertMedia(asset.kind === 'video' ? 'video' : 'image', `/dextery-media/${asset.id}`, asset.filename)} />}
+        </details>}
         <form className="embed-form" onSubmit={(event) => {
             event.preventDefault();
             const url = embedUrl(embed);

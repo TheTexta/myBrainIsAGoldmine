@@ -41,6 +41,7 @@
     "@supabase/supabase-js": "2.118.0",
     "@vercel/analytics": "2.0.1",
     "astro": "7.4.4",
+    "hls.js": "1.7.4",
     "mediabunny": "1.66.7",
     "parse5": "8.0.0",
     "react": "19.3.1",

@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { parseDocument } from '../../../../lib/documents';
-import { allRows, databaseError, endpoint, json, readJson, requireEditor } from '../../../../lib/server';
+import { parseDocument, sharedMediaBlocks } from '../../../../lib/documents';
+import { allRows, databaseError, endpoint, HttpError, json, readJson, requireEditor } from '../../../../lib/server';
 import { hasUnpublishedChanges } from '../../../../lib/publication-state';
+import { sharedMediaEnabled } from '../../../../lib/shared-post-media';
 
 export const prerender = false;
 export const GET: APIRoute = ({ request }) => endpoint(async () => {
@@ -21,6 +22,7 @@ export const POST: APIRoute = ({ request }) => endpoint(async () => {
     const client = await requireEditor(request);
     const body = input.parse(await readJson(request));
     const document = parseDocument(body.document);
+    if (sharedMediaBlocks(document).size && !sharedMediaEnabled()) throw new HttpError(409, 'Shared media is disabled. Your draft has not changed.');
     const { data, error } = await client.rpc('mybrain_save_draft', {
         p_id: body.id, p_expected_revision: body.revision, p_title: body.title, p_document: document,
     });

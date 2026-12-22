@@ -12,6 +12,8 @@ import FloatingImages from '../components/FloatingImages.astro';
 import { loadGallery } from '../lib/gallery';
 import { postPaperUrl } from '../lib/images/paper';
 import { deferEmbeds } from '../lib/deferred-embeds';
+import postHls from '../lib/post-hls.js?url';
+import hlsLibrary from 'hls.js/dist/hls.light.min.js?url';
 
 export const prerender = false;
 const gallery = loadGallery();
@@ -25,6 +27,7 @@ try {
 catch { unavailable = true; Astro.response.status = 503; }
 Astro.response.headers.set('Cache-Control', 'no-store');
 const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
+const sharedVideo = !unavailable && groups.some(group => group.some(post => post.html.includes(' data-shared-hls=""')));
 ---
 
 <SiteLayout title="U wanna steal my swag 101" bodyClass="reading-page">
@@ -46,6 +49,7 @@ const paperStyle = `--post-paper:url("${await postPaperUrl()}")`;
     </div>
     <SiteFooter />
     <ImageViewer />
+    {sharedVideo && <script is:inline defer src={postHls} data-library={hlsLibrary}></script>}
     <script>
         import { mountGlitterParallax } from '../lib/glitter-parallax';
         import { mountGalleryNavigation } from '../lib/gallery-navigation';

@@ -1,10 +1,11 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { mediaPath, parseDocument, renderDocument, type DocumentBlock } from '../../../lib/documents';
+import { mediaPath, parseDocument, renderDocument, sharedMediaBlocks, type DocumentBlock } from '../../../lib/documents';
 import { privateMediaUrl } from '../../../lib/media-server';
 import { endpoint, json, readJson, requireEditor } from '../../../lib/server';
 import { accessiblePostMarkup } from '../../../lib/content-accessibility';
 import { postPaperUrl } from '../../../lib/images/paper';
+import { previewSharedMedia, sharedMediaServer } from '../../../lib/shared-post-media';
 
 export const prerender = false;
 export const POST: APIRoute = ({ request }) => endpoint(async () => {
@@ -21,6 +22,13 @@ export const POST: APIRoute = ({ request }) => endpoint(async () => {
             await resolve(block.children);
         }));
     };
-    await resolve(document);
-    return json({ html: accessiblePostMarkup(renderDocument(document, urls), body.title || 'Draft preview'), paperUrl: await postPaperUrl() });
+    const references = sharedMediaBlocks(document);
+    const shared = async () => {
+        if (!references.size) return undefined;
+        const media = sharedMediaServer();
+        return new Map(await Promise.all([...references].map(async ([path, { id, kind }]) => [path, await previewSharedMedia(id, kind, media)] as const)));
+    };
+    const [, sources, paperUrl] = await Promise.all([resolve(document), shared(), postPaperUrl()]);
+    return json({ html: accessiblePostMarkup(renderDocument(document, urls, sources), body.title || 'Draft preview'), paperUrl,
+        sharedVideo: [...references.values()].some(item => item.kind === 'video') });
 });
