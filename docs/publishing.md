@@ -295,8 +295,10 @@ published originals may still contain audio. Offscreen, data-saving and
 reduced-motion behavior follows the original floating collection.
 
 **Activation:** after target and backup approval apply
-`supabase/migrations/202612140001_mybrain_gallery.sql` after the video migration
-and before releasing the app. Verify the original selection, private draft,
+`supabase/migrations/202612140001_mybrain_gallery.sql` after the video migration,
+then `202612140002_mybrain_gallery_save.sql` before releasing the app. The second
+migration scopes saves to the locked gallery row for PostgREST's `safeupdate`
+guard. Verify the original selection, private draft,
 Frontpage subset, media and poster access and withdrawal on an isolated preview.
 No gallery publication means the bundled collection; configured read failures
 omit floats and return a temporary error on `/gallery` rather than restoring
