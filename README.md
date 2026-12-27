@@ -52,6 +52,11 @@ HOST=127.0.0.1 PORT=4321 node dist/server/entry.mjs
 
 ## Development
 
+`npm run check` and `npm run verify` include `check:features` for the
+[feature map](verification/features.json), CMS hashes and browser imports.
+Update `verification/check.mjs` and `verification/imports.mjs` together from the
+infrastructure toolkit. Keep the site session transport in the media client.
+
 ```sh
 npm run doctor
 npm run verify
