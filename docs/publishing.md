@@ -88,7 +88,10 @@ Set `SITE_URL` to the canonical HTTPS origin at build and runtime, or use
 Vercel's project production URL. Previews target their own `VERCEL_URL`.
 
 After a successful post publish, update or unpublish, the API requests fresh
-anonymous HTML for `/` and `/index.html`. Gallery publication also refreshes
+anonymous HTML for `/` and `/index.html`, including posts with shared media.
+If both the page refresh and file withdrawal are pending, the editor shows both
+warnings. Check the public URLs and retry pending withdrawals in Media.
+Gallery publication also refreshes
 `/gallery` and `/gallery/`. Saving a draft or deleting an already hidden entry
 does not trigger a refresh. Admin, preview, media and poster requests stay live.
 
@@ -320,8 +323,10 @@ published originals may still contain audio. Offscreen, data-saving and
 reduced-motion behavior follows the original floating collection.
 
 **Activation:** after target and backup approval apply
-`supabase/migrations/202612140001_mybrain_gallery.sql` after the video migration
-and before releasing the app. Verify the original selection, private draft,
+`supabase/migrations/202612140001_mybrain_gallery.sql` after the video migration,
+then `202612140002_mybrain_gallery_save.sql` before releasing the app. The second
+migration scopes saves to the locked gallery row for PostgREST's `safeupdate`
+guard. Verify the original selection, private draft,
 Frontpage subset, media and poster access and withdrawal on an isolated preview.
 No gallery publication means the bundled collection; configured read failures
 omit floats and return a temporary error on `/gallery` rather than restoring

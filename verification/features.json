@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "journal.shared-media",
+      "name": "Reuse a shared video",
+      "journey": "Upload and preview a video, reuse it in a post, play the published video and withdraw it.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/shared-media.spec.ts"],
+      "covers": ["media", "cms"]
+    },
+    {
+      "id": "gallery.browse",
+      "name": "Explore the floating gallery",
+      "journey": "Expand one photograph at a time, resize the window and check reduced motion.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/gallery.spec.ts"],
+      "covers": ["public"]
+    },
+    {
+      "id": "journal.publish-and-read",
+      "name": "Publish and read a post with video",
+      "journey": "Write and save a private BlockNote draft, preview it and publish it. As a reader, play the uploaded fixture video and verify delivery of a requested byte range. Withdraw the post and check that the video loses public access.",
+      "scripts": ["test:e2e"],
+      "files": [
+        "playwright.config.ts",
+        "tests/support/services.mjs",
+        "tests/e2e/publishing.spec.ts",
+        "tests/e2e/media.spec.ts",
+        "tests/e2e/site.spec.ts",
+        "tests/fixtures/clip.webm"
+      ],
+      "covers": ["cms", "media", "public"]
+    }
+  ]
+}

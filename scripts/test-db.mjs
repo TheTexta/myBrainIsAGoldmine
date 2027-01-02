@@ -33,7 +33,7 @@ try {
     const directory = new URL('../supabase/migrations/', import.meta.url);
     const migration = readdirSync(directory).filter((name) => name.endsWith('.sql')).sort()
         .map((name) => readFileSync(new URL(name, directory), 'utf8')).join('\n');
-    const tests = ['publishing.sql','media.sql','gallery.sql'].map((name) => readFileSync(new URL(`../tests/db/${name}`, import.meta.url), 'utf8')).join('\n');
+    const tests = ['publishing.sql','media.sql','gallery.sql','shared-media.sql'].map((name) => readFileSync(new URL(`../tests/db/${name}`, import.meta.url), 'utf8')).join('\n');
     execFileSync('docker', ['exec', '-i', container, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
         input: `${bootstrap}\n${migration}\n${tests}`, stdio: ['pipe', 'inherit', 'inherit'],
     });

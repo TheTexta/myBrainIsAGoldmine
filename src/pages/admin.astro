@@ -1,6 +1,7 @@
 ---
 import AdminApp from '../components/admin/AdminApp';
 import { publicConfig } from '../lib/server';
+import { sharedMediaEnabled } from '../lib/shared-post-media';
 import '../lib/shared-cms/workspace.css';
 import '../styles/admin.css';
 
@@ -20,7 +21,7 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     <link rel="icon" href="/assets/favicon/favicon-96x96.png" />
 </head>
 <body>
-    {config ? <AdminApp client:only="react" url={config.url} anonKey={config.key} /> : <main class="cms setup-notice">
+    {config ? <AdminApp client:only="react" url={config.url} anonKey={config.key} sharedMedia={sharedMediaEnabled()} /> : <main class="cms setup-notice">
         <h1 class="cms-title">Publishing setup required</h1><p>Ask the site owner to finish setting up the editor.</p><a class="cms-link" href="/">Back to the site</a>
     </main>}
 </body>

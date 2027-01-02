@@ -1,10 +1,61 @@
 # Media library — inspection with file removal disabled by default
 
-The authenticated `/admin` **Media** section inventories every row in this site's
-`mybrain_media` upload catalogue. It does not scan or delete bundled artwork,
+The legacy catalogue in the authenticated `/admin` **Media** section inventories
+every row in this site's `mybrain_media` upload catalogue. It does not scan or delete bundled artwork,
 repository assets, external images, Spotify/VideoPress embeds, or unregistered
 bucket objects. It never treats “no current public reference” as proof of safety.
 An empty successful inventory explicitly says **No files uploaded yet**.
+
+## Shared media for posts
+
+When Shared media is enabled, open **Images, videos and embeds** in a post to
+upload a JPEG, PNG, GIF or WebP up to 20 MiB, or a MP4, WebM, MOV or MKV video
+up to 10 GiB and 30 minutes. Videos transfer directly to storage in resumable
+parts. To continue after a pause or an interrupted transfer, open the **Shared
+media library**, choose **Resume upload** on the pending file, and reselect the
+same original. The uploader checks the file fingerprint and skips confirmed
+parts. **Retry processing** restarts a failed processing job without uploading
+the original again. The library refreshes while visible files are processing.
+
+Choose **Insert** on a ready library file to reuse it in another post. Shared
+videos show a file label while writing; **Preview** plays them with the draft
+copy. The Media workspace also offers private playback and transfer recovery.
+Preview uses temporary read URLs. Reopen it if an expired link stops playing.
+Shared files are not eligible for permanent deletion in this workspace.
+
+### Activation and withdrawal
+
+Apply the site migration `202612210001_mybrain_shared_post_media.sql` after the
+gallery migration. Configure server-only `DEXTERY_MEDIA_ORIGIN` (canonical HTTPS
+API origin) and `DEXTERY_MEDIA_TOKEN` (the `mybrain` project bearer), along with
+the existing Supabase service-role configuration. Confirm the upstream `mybrain`
+processor accepts the stated formats with a 10 GiB upload ceiling and a 1,800
+second duration ceiling. Enable with `DEXTERY_MEDIA_ENABLED=true` only after
+verifying the authorized integration. See the shared `media-api.md` contract in
+`dextery-infrastructure`. The SDK pin is `95a4794` from `sdk/video/client`;
+the client copy adds the site session transport and a lint annotation.
+
+Drafts save only a stable media identity. Publish/Update requires ready files
+and grants a unique reference for that publication. A successful commit retires
+the previous placement; Unpublish removes the public post and retires its
+placement without removing the file or other posts' references. Cached public
+image derivatives retain their existing independent lifetime.
+
+If a withdrawal cannot be confirmed, the post's public projection still
+changes and the Media workspace's **Check media withdrawals** action retries
+the pending references. A failed publish normally releases its staged
+references; after a process interruption, this same action can clear abandoned
+operations after five minutes. This requires the shared integration and project
+credentials to remain available. Disable the flag after finishing withdrawals
+if retiring the integration; files in already-published snapshots continue to
+play. Existing `/media/:id`, `/gallery-poster/:id`, and gallery uploads retain
+their delivery and authorization paths. Gallery videos remain limited to 30
+seconds; shared post files cannot be added to the gallery.
+
+Test the enabled path with `MYBRAIN_E2E_SHARED=1 npm run test:e2e -- tests/e2e/shared-media.spec.ts`
+using local Chromium and `ffmpeg`. The fixture uses the committed synthetic
+clip to serve HLS on loopback. `npm run test:db` covers service-role execution
+and the public projection; `npm run test:unit` covers render and proxy boundaries.
 
 No production inventory was read for this implementation. The local protocol
 double starts with zero uploads and the isolated migration has no seeded uploads;
