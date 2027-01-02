@@ -308,8 +308,8 @@ export default function AdminApp({ url, anonKey, sharedMedia }: { url: string; a
                         if (dirty || uploads || deletionUncertain) return;
                         if (review.action === 'delete') void run(deletePost, 'Deleting…');
                         else void run(async () => {
-                            const pending = await draft.hide(); syncDraft(); setPreview(null); setView('write');
-                            setNotice(pending ? 'Post unpublished. File withdrawal is pending; check media withdrawals in Media.' : 'Unpublished. Your saved draft is retained.');
+                            const message = await draft.hide(); syncDraft(); setPreview(null); setView('write');
+                            if (message) setNotice(message);
                         }, 'Unpublishing…');
                     }}>
                     <p>{review.action === 'delete' ? 'This removes the draft and its history and cannot be undone. Images and video are kept.' : 'Your draft and uploads will stay saved.'}</p>

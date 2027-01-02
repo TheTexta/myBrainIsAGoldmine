@@ -95,6 +95,18 @@ describe('selected draft workflow', () => {
         expect(request.mock.calls.map(([path]) => path)).toEqual(['posts', 'publish', 'publish']);
         expect(request.mock.calls[2][1]).toEqual({ id: 'one', revision: 2, action: 'publish' });
     });
+    it('shows both pending warnings after a confirmed publish or withdrawal', async () => {
+        const request = vi.fn().mockResolvedValue({ revision: 2, refreshPending: true, mediaWithdrawalPending: true });
+        const draft = createSelectedDraft(request);
+        draft.select(entry());
+        const published = await draft.publish();
+        expect(published).toContain('previous version');
+        expect(published).toContain('file withdrawal is pending');
+        draft.select({ ...entry(), state: 'published' });
+        const hidden = await draft.hide();
+        expect(hidden).toContain('still be visible');
+        expect(hidden).toContain('File withdrawal is pending');
+    });
     it('unpublishes only the acknowledged selection and retains newer local changes', async () => {
         const pending = deferred();
         const draft = createSelectedDraft(() => pending.promise);

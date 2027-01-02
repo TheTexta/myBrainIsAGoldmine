@@ -153,6 +153,10 @@ export default function GalleryEditor({ request, uploadFile, run, busy, dirty, o
         }
         setData({ ...data, revision: result.revision, unpublished: !publish });
         onDirty(false);
+        if ('refreshPending' in result && result.refreshPending) {
+            setNotice('Gallery published in the CMS. The public gallery or homepage may still show the previous version.');
+            return;
+        }
         setNotice(publish ? 'Gallery published.' : 'Gallery draft saved. The live site has not changed.');
     });
     const upload = (file: File) => run(async () => {

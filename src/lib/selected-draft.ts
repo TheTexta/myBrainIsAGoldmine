@@ -1,7 +1,9 @@
 export type PublicationState = 'draft' | 'legacy' | 'published' | 'hidden';
 export interface Summary { id: string; title: string; revision: number; legacy_key: string | null; state: PublicationState; hasUnpublishedChanges?: boolean; }
 export interface Post extends Summary { document: unknown; legacyHtml: string | null; }
-type Request = (path: string, body: unknown, method?: 'DELETE') => Promise<Partial<Post> & { deleted?: boolean; mediaWithdrawalPending?: boolean }>;
+type Request = (path: string, body: unknown, method?: 'DELETE') => Promise<Partial<Post> & {
+    deleted?: boolean; refreshPending?: boolean; mediaWithdrawalPending?: boolean;
+}>;
 
 // The editor's frequently changing document stays outside the render snapshot.
 // A selection generation also distinguishes leaving and returning to the same ID.
@@ -72,7 +74,10 @@ export function createSelectedDraft(request: Request) {
             try { result = await request('publish', { id: saved.id, revision: saved.revision, action: 'publish' }); }
             catch (failure) { throw new Error(`Draft saved. Publishing could not be confirmed; check the live version before retrying. ${failure instanceof Error ? failure.message : ''}`); }
             acknowledge({ ...saved, ...result, hasUnpublishedChanges: false }, generation, sentVersion, false);
-            const message = version === sentVersion ? 'Published. The live site now shows this version.' : 'Published the saved version. Your newer local edits are not published yet.';
+            let message = result.refreshPending
+                ? 'Published in the CMS. The public page may still show the previous version. Check it before sharing.'
+                : 'Published. The live site now shows this version.';
+            if (version !== sentVersion) message += ' Your newer local edits are not published yet.';
             return result.mediaWithdrawalPending ? `${message} Previous file withdrawal is pending; check media withdrawals in Media.` : message;
         },
         async hide() {
@@ -82,7 +87,10 @@ export function createSelectedDraft(request: Request) {
             const sentVersion = version, generation = selection;
             const result = await request('publish', { id: post.id, revision: post.revision, action: 'hide' });
             acknowledge({ ...post, ...result, hasUnpublishedChanges: false }, generation, sentVersion, false);
-            return result.mediaWithdrawalPending;
+            const message = result.refreshPending
+                ? 'Unpublished in the CMS. The entry may still be visible on the public page. Check it now.'
+                : 'Unpublished. Your saved draft is retained.';
+            return result.mediaWithdrawalPending ? `${message} File withdrawal is pending; check media withdrawals in Media.` : message;
         },
         async deletePost() {
             const post = snapshot.post;

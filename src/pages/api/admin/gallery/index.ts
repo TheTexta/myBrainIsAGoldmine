@@ -1,3 +1,4 @@
+import { regenerate } from '../../../../lib/regenerate';
 import type { APIRoute } from 'astro';
 import { getImage } from 'astro:assets';
 import { z } from 'zod';
@@ -33,5 +34,5 @@ export const POST: APIRoute = ({ request }) => endpoint(async () => {
     if (error?.code === '40001') throw new HttpError(409, 'The gallery changed elsewhere. Reload to review the saved version.');
     if (error?.code === '23514') throw new HttpError(400, 'Check the gallery selection. A file may no longer be available.');
     if (error || data !== revision + 1) throw new HttpError(503, 'Save not confirmed. Reload to check the gallery before trying again.');
-    return json({ revision: data });
+    return json({ revision: data, ...(publish ? await regenerate('gallery') : {}) });
 });

@@ -1,3 +1,4 @@
+import { regenerate } from '../../../lib/regenerate';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { databaseError, endpoint, json, readJson, requireEditor } from '../../../lib/server';
@@ -9,13 +10,14 @@ const input = z.object({ id: z.uuid(), revision: z.number().int().nonnegative(),
 export const POST: APIRoute = ({ request }) => endpoint(async () => {
     const client = await requireEditor(request);
     const body = input.parse(await readJson(request, 4096));
+    let result;
     if (sharedMediaEnabled()) {
-        const result = await publishSharedPost(client, body);
-        if (body.action === 'hide' || result?.mediaWithdrawalPending) invalidateFeedCopy();
-        return json(result);
+        result = await publishSharedPost(client, body);
+    } else {
+        const { data, error } = await client.rpc('mybrain_publish', { p_id: body.id, p_expected_revision: body.revision, p_action: body.action });
+        databaseError(error);
+        result = data;
     }
-    const { data, error } = await client.rpc('mybrain_publish', { p_id: body.id, p_expected_revision: body.revision, p_action: body.action });
-    databaseError(error);
-    if (body.action === 'hide') invalidateFeedCopy();
-    return json(data);
+    if (body.action === 'hide' || result?.mediaWithdrawalPending) invalidateFeedCopy();
+    return json({ ...result, ...await regenerate('posts') });
 });
